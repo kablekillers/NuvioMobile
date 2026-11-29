@@ -30,7 +30,12 @@ object KkLiveServer {
         server = runCatching {
             Server().also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true) }
         }.getOrNull()
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { setUpPlaylists(app) }
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            setUpPlaylists(app)
+            // Have the add-ons' channel list ready, so a failed Live TV channel finds a back-up fast.
+            kotlinx.coroutines.delay(30_000)
+            KkLiveChannels.warmUp()
+        }
     }
 
     /** Live TV's channels: the free USA list from iptv-org (https://iptv-org.github.io). */

@@ -271,6 +271,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                             return@PlatformPlayerSurface
                         }
                         if (message != null) recordLinkFailure()
+                        // Live TV: the channel's own link failed, so try the add-ons' links for it.
+                        if (message != null && tryLiveTvAddonFallback()) {
+                            return@PlatformPlayerSurface
+                        }
                         if (message != null && tryFallbackToNextSourceAfterError(message)) {
                             return@PlatformPlayerSurface
                         }

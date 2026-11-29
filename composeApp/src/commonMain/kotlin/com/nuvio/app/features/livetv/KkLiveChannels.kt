@@ -285,6 +285,56 @@ object KkLiveChannels {
         return saved
     }
 
+    /** Every playable add-on link for [channel], best first (premium order, then what worked before). */
+    private suspend fun streamsFor(channel: KkLiveChannel): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> {
+        val addons = readyAddons()
+        val streams = coroutineScope {
+            channel.sources.distinctBy { it.type to it.id }.take(6).map { source ->
+                async {
+                    runCatching {
+                        SportsMultiviewStreamResolver.directStreams(
+                            SportsCatalogMatch(
+                                source.addonName,
+                                MetaPreview(id = source.id, type = source.type, name = source.name),
+                                100,
+                                SportsContentKind.EVENT,
+                            ),
+                            addons,
+                        )
+                    }.getOrElse { if (it is CancellationException) throw it; emptyList() }
+                }
+            }.awaitAll().flatten()
+        }
+        return SportsAddonPriority.sorted(streams) { it.addonName }
+            .mapNotNull { stream -> SportsMultiviewSourceSelection.directUrl(stream)?.let { stream to it } }
+            .distinctBy { it.second }
+            // Remember what works: the add-on that played this channel before goes first.
+            .sortedByDescending { com.nuvio.app.features.streams.LinkMemory.score(null, channel.name, it.first.addonName) }
+    }
+
+    /**
+     * Back-up links from the add-ons for a Live TV channel (matched by name), for when the
+     * channel's own stream fails. Empty when no add-on carries it.
+     */
+    suspend fun addonLinksFor(channelName: String): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> =
+        withContext(Dispatchers.Default) {
+            val wanted = buildSet {
+                clean(channelName)?.first?.let { add(mergeKey(it)) }
+                SportsLiveTv.usChannelName(channelName)?.let { add(mergeKey(it)) }
+            }
+            if (wanted.isEmpty()) return@withContext emptyList()
+            val list = cachedOrSaved()?.takeIf { it.isNotEmpty() } ?: channels()
+            val channel = list.firstOrNull { mergeKey(it.name) in wanted } ?: return@withContext emptyList()
+            streamsFor(channel)
+        }
+
+    /** Gets the add-on channel list ready in the background, so a back-up link is found fast. */
+    suspend fun warmUp() {
+        // Already have a list from before: use it (its links are looked up fresh when played).
+        if (!cachedOrSaved().isNullOrEmpty()) return
+        runCatching { channels() }
+    }
+
     /** The playlist the Live TV page reads. Fails when nothing was found, so Live TV tries again later. */
     suspend fun playlist(force: Boolean = false): String {
         val list = channels(force)
@@ -309,32 +359,9 @@ object KkLiveChannels {
         val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug }
             ?: channels(force = true).firstOrNull { it.slug == slug }
             ?: return@withContext null
-        val addons = readyAddons()
-        val streams = coroutineScope {
-            channel.sources.distinctBy { it.type to it.id }.take(6).map { source ->
-                async {
-                    runCatching {
-                        SportsMultiviewStreamResolver.directStreams(
-                            SportsCatalogMatch(
-                                source.addonName,
-                                MetaPreview(id = source.id, type = source.type, name = source.name),
-                                100,
-                                SportsContentKind.EVENT,
-                            ),
-                            addons,
-                        )
-                    }.getOrElse { if (it is CancellationException) throw it; emptyList() }
-                }
-            }.awaitAll().flatten()
+        val candidates = streamsFor(channel).map { (stream, url) ->
+            KkResolvedStream(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName)
         }
-        val candidates = SportsAddonPriority.sorted(streams) { it.addonName }
-            .mapNotNull { stream ->
-                val url = SportsMultiviewSourceSelection.directUrl(stream) ?: return@mapNotNull null
-                KkResolvedStream(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName)
-            }
-            .distinctBy { it.url }
-            // Remember what works: the add-on that played this channel before goes first.
-            .sortedByDescending { com.nuvio.app.features.streams.LinkMemory.score(null, channel.name, it.addonName) }
         if (candidates.isEmpty()) return@withContext null
         // Check the first few quickly; the first one that answers wins (unknown counts as fine).
         for (candidate in candidates.take(5)) {

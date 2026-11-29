@@ -6,10 +6,6 @@ import fi.iki.elonen.NanoHTTPD
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,34 +30,30 @@ object KkLiveServer {
         server = runCatching {
             Server().also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true) }
         }.getOrNull()
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { followAddons(app) }
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { setUpPlaylists(app) }
     }
 
+    /** Live TV's channels: the free USA list from iptv-org (https://iptv-org.github.io). */
+    const val IPTV_ORG_US_URL = "https://iptv-org.github.io/iptv/countries/us.m3u"
+    const val IPTV_ORG_US_NAME = "USA Channels"
+
     /**
-     * Once the profile's add-ons are read (after the profile is picked), and whenever they change:
-     * make sure the "Kable Killers" playlist is in Live TV (added once; after that it's the user's
-     * to keep or remove) and download its channels again.
+     * Once per phone: put the iptv-org USA list in Live TV and take out the old add-on channel
+     * list it replaces. After that the playlists are the user's to keep or remove.
      */
-    @OptIn(kotlinx.coroutines.FlowPreview::class)
-    private suspend fun followAddons(app: Context) {
+    private suspend fun setUpPlaylists(app: Context) {
         val flags = app.getSharedPreferences("kk_livetv", Context.MODE_PRIVATE)
-        com.nuvio.app.features.addons.AddonRepository.uiState
-            .map { KkLiveChannels.addonsKey(it.addons) }
-            .distinctUntilChanged()
-            .filter { it.isNotEmpty() }
-            .debounce(4_000)
-            .collect {
-                runCatching {
-                    val live = LiveTv.get(app)
-                    val playlist = live.prefs.currentPlaylists().firstOrNull { it.url == KkLiveChannels.PLAYLIST_URL }
-                    if (playlist == null && !flags.getBoolean("playlist_added", false)) {
-                        live.repository.addPlaylist(KkLiveChannels.PLAYLIST_NAME, KkLiveChannels.PLAYLIST_URL)
-                        flags.edit().putBoolean("playlist_added", true).apply()
-                    } else if (playlist != null) {
-                        live.repository.refreshPlaylist(playlist.id)
-                    }
-                }
+        if (flags.getBoolean("iptv_org_us_v1", false)) return
+        kotlinx.coroutines.delay(3_000)
+        runCatching {
+            val live = LiveTv.get(app)
+            val playlists = live.prefs.currentPlaylists()
+            playlists.filter { it.url == KkLiveChannels.PLAYLIST_URL }.forEach { live.repository.removePlaylist(it.id) }
+            if (playlists.none { it.url == IPTV_ORG_US_URL }) {
+                live.repository.addPlaylist(IPTV_ORG_US_NAME, IPTV_ORG_US_URL)
             }
+            flags.edit().putBoolean("iptv_org_us_v1", true).putBoolean("playlist_added", true).apply()
+        }
     }
 
     private class Server : NanoHTTPD("127.0.0.1", KkLiveChannels.PORT) {

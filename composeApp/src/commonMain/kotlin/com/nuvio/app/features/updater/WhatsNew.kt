@@ -48,6 +48,11 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.6" to listOf(
+            "Live TV is now a classic cable lineup: about 140 channels in channel-number order, from locals and news to sports, kids and premium movie channels.",
+            "New TV guide in Live TV showing what's on now and next.",
+            "If a channel doesn't play, the app automatically finds the same channel in your add-ons and switches to it.",
+        ),
         "0.9.5" to listOf(
             "Sports links load much faster: links appear as each add-on answers, and live games are searched before you tap them.",
             "Game alerts: follow a team and get a notification when its game is about to start, starts, is close late, and the final score.",

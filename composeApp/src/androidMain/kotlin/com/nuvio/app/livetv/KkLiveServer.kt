@@ -27,6 +27,9 @@ object KkLiveServer {
         val file = File(app.filesDir, "livetv/kk_channels.json")
         KkLiveChannels.save = { text -> file.parentFile?.mkdirs(); file.writeText(text) }
         KkLiveChannels.load = { file.takeIf { it.exists() }?.readText() }
+        val iptvFile = File(app.filesDir, "livetv/iptv_org_us.m3u")
+        com.nuvio.app.features.livetv.KkCableLineup.saveIptv = { text -> iptvFile.parentFile?.mkdirs(); iptvFile.writeText(text) }
+        com.nuvio.app.features.livetv.KkCableLineup.loadIptv = { iptvFile.takeIf { it.exists() }?.readText() }
         server = runCatching {
             Server().also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true) }
         }.getOrNull()
@@ -38,26 +41,31 @@ object KkLiveServer {
         }
     }
 
-    /** Live TV's channels: the free USA list from iptv-org (https://iptv-org.github.io). */
-    const val IPTV_ORG_US_URL = "https://iptv-org.github.io/iptv/countries/us.m3u"
-    const val IPTV_ORG_US_NAME = "USA Channels"
+    /** The full iptv-org USA list (used by test builds before the cable lineup); replaced. */
+    private const val IPTV_ORG_US_URL = "https://iptv-org.github.io/iptv/countries/us.m3u"
 
     /**
-     * Once per phone: put the iptv-org USA list in Live TV and take out the old add-on channel
-     * list it replaces. After that the playlists are the user's to keep or remove.
+     * Once per phone: Live TV gets the Kable Killers cable lineup (iptv-org links first, add-ons
+     * as back-up) and the US TV guide, replacing the older channel lists. After that the
+     * playlists are the user's to keep or remove.
      */
     private suspend fun setUpPlaylists(app: Context) {
         val flags = app.getSharedPreferences("kk_livetv", Context.MODE_PRIVATE)
-        if (flags.getBoolean("iptv_org_us_v1", false)) return
+        if (flags.getBoolean("cable_lineup_v1", false)) return
         kotlinx.coroutines.delay(3_000)
         runCatching {
+            val lineup = com.nuvio.app.features.livetv.KkCableLineup
             val live = LiveTv.get(app)
             val playlists = live.prefs.currentPlaylists()
-            playlists.filter { it.url == KkLiveChannels.PLAYLIST_URL }.forEach { live.repository.removePlaylist(it.id) }
-            if (playlists.none { it.url == IPTV_ORG_US_URL }) {
-                live.repository.addPlaylist(IPTV_ORG_US_NAME, IPTV_ORG_US_URL)
+            playlists.filter { it.url == KkLiveChannels.PLAYLIST_URL || it.url == IPTV_ORG_US_URL }
+                .forEach { live.repository.removePlaylist(it.id) }
+            if (playlists.none { it.url == lineup.PLAYLIST_URL }) {
+                live.repository.addPlaylist(lineup.PLAYLIST_NAME, lineup.PLAYLIST_URL)
             }
-            flags.edit().putBoolean("iptv_org_us_v1", true).putBoolean("playlist_added", true).apply()
+            if (live.prefs.currentEpgSources().none { it.url == lineup.GUIDE_URL }) {
+                live.repository.addEpg(lineup.GUIDE_NAME, lineup.GUIDE_URL)
+            }
+            flags.edit().putBoolean("cable_lineup_v1", true).putBoolean("playlist_added", true).apply()
         }
     }
 
@@ -65,6 +73,13 @@ object KkLiveServer {
         override fun serve(session: IHTTPSession): Response {
             val path = session.uri.orEmpty()
             return when {
+                path == com.nuvio.app.features.livetv.KkCableLineup.PLAYLIST_PATH -> {
+                    val body = runBlocking {
+                        withTimeoutOrNull(40_000) { runCatching { com.nuvio.app.features.livetv.KkCableLineup.playlist() }.getOrNull() }
+                    }
+                    if (body == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "Try again shortly")
+                    else newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)
+                }
                 path == "/kk/playlist.m3u" -> {
                     val body = runBlocking {
                         withTimeoutOrNull(85_000) { runCatching { KkLiveChannels.playlist() }.getOrNull() }

@@ -316,15 +316,24 @@ object KkLiveChannels {
      * Back-up links from the add-ons for a Live TV channel (matched by name), for when the
      * channel's own stream fails. Empty when no add-on carries it.
      */
-    suspend fun addonLinksFor(channelName: String): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> =
+    suspend fun addonLinksFor(channelName: String): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> {
+        // A lineup channel ("ESPN", "A&E"): match every name it goes by.
+        KkCableLineup.match(channelName)?.let { lineup ->
+            return addonLinksMatching { KkCableLineup.match(it) == lineup }
+        }
+        val wanted = buildSet {
+            clean(channelName)?.first?.let { add(mergeKey(it)) }
+            SportsLiveTv.usChannelName(channelName)?.let { add(mergeKey(it)) }
+        }
+        if (wanted.isEmpty()) return emptyList()
+        return addonLinksMatching { mergeKey(it) in wanted }
+    }
+
+    /** Add-on links for the first add-on channel whose name passes [test]. */
+    suspend fun addonLinksMatching(test: (String) -> Boolean): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> =
         withContext(Dispatchers.Default) {
-            val wanted = buildSet {
-                clean(channelName)?.first?.let { add(mergeKey(it)) }
-                SportsLiveTv.usChannelName(channelName)?.let { add(mergeKey(it)) }
-            }
-            if (wanted.isEmpty()) return@withContext emptyList()
             val list = cachedOrSaved()?.takeIf { it.isNotEmpty() } ?: channels()
-            val channel = list.firstOrNull { mergeKey(it.name) in wanted } ?: return@withContext emptyList()
+            val channel = list.firstOrNull { test(it.name) } ?: return@withContext emptyList()
             streamsFor(channel)
         }
 
@@ -356,6 +365,7 @@ object KkLiveChannels {
      * the links in add-on order, skipping ones that are clearly dead.
      */
     suspend fun resolve(slug: String): KkResolvedStream? = withContext(Dispatchers.Default) {
+        if (slug.startsWith("cable-")) return@withContext KkCableLineup.resolve(slug)
         val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug }
             ?: channels(force = true).firstOrNull { it.slug == slug }
             ?: return@withContext null

@@ -48,6 +48,13 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.7" to listOf(
+            "Cast to your TV: tap the cast button at the top of the player to send what you're watching to a Chromecast or Google TV.",
+            "Report a problem: tap the flag at the top of the player to tell Kable Killers about a link or channel that isn't working.",
+            "Install Apps now lists every app from the Kable Killers store.",
+            "Live TV now has the same channel lineup and TV guide as the Kable Killers TV app.",
+            "The music player now says Kable Killers everywhere.",
+        ),
         "0.9.6" to listOf(
             "Live TV is now a classic cable lineup: about 140 channels in channel-number order, from locals and news to sports, kids and premium movie channels.",
             "New TV guide in Live TV showing what's on now and next.",

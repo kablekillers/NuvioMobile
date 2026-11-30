@@ -1,9 +1,9 @@
-name: Kable Killers Mobile 0.9.6 Stable Release
+name: Kable Killers Mobile 0.9.7 Stable Release
 
 on:
   push:
     branches:
-      - release-0.9.6
+      - release-0.9.7
 
 permissions:
   contents: write
@@ -150,7 +150,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.9.6
+          tag=v0.9.7
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $tag already exists; refusing overwrite"
             exit 1
@@ -161,8 +161,8 @@ jobs:
           test "${#artifacts[@]}" -eq 4
           (cd dist && sha256sum -c SHA256SUMS.txt)
           mkdir -p "$RUNNER_TEMP/previous-release"
-          gh release download "v0.9.5" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Kable-Killers-Mobile-v0.9.5-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
+          gh release download "v0.9.6" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Kable-Killers-Mobile-v0.9.6-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
           reference=$("$build_tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-release/"*.apk |
             awk '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u | head -1)
           test -n "$reference"
@@ -175,19 +175,21 @@ jobs:
             test "$cert" = "$reference"
             "$build_tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/final-badging.txt"
             grep -Fq "name='com.kablekillers.mobile'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionCode='171'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionName='0.9.6'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionCode='172'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionName='0.9.7'" "$RUNNER_TEMP/final-badging.txt"
             if grep -q '^application-debuggable' "$RUNNER_TEMP/final-badging.txt"; then exit 1; fi
           done
           cat > dist/RELEASE_NOTES.md <<'NOTES'
-          - Live TV is a classic cable lineup: about 140 channels in number order (locals, news, sports, entertainment, kids, premium movies, music, Spanish)
-          - TV guide in Live TV (what's on now and next)
-          - Channels play their free iptv-org link first; if it fails, the same channel plays from your add-ons automatically
-          - Includes previous 0.9.5 features (faster sports links, game alerts, picture-in-picture, message board)
+          - Cast button in the player (Chromecast / Google TV)
+          - Report a problem button in the player, plus automatic crash reports
+          - Install Apps lists every app from the Kable Killers store
+          - Live TV has the same channel lineup and TV guide as the Kable Killers TV app
+          - Music player branding fixed (Kable Killers everywhere)
+          - Includes previous 0.9.6 features (cable lineup Live TV with guide)
           NOTES
           gh release create "$tag" "${artifacts[@]}" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Kable Killers Mobile 0.9.6" \
+            --title "Kable Killers Mobile 0.9.7" \
             --notes-file dist/RELEASE_NOTES.md
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease |
             jq -e --argjson count 5 '.isDraft and (.isPrerelease | not) and ((.assets | length) == $count) and all(.assets[]; .size > 0)'

@@ -37,8 +37,12 @@ import com.nuvio.app.core.ui.NuvioToastController
 internal object AndroidCast {
     private var listening = false
 
+    var lastError: String? = null
+
     fun context(context: Context): CastContext? =
-        runCatching { CastContext.getSharedInstance(context.applicationContext) }.getOrNull()
+        runCatching { CastContext.getSharedInstance(context.applicationContext) }
+            .onFailure { lastError = it.message ?: it.javaClass.simpleName }
+            .getOrNull()
 
     private val listener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarted(session: CastSession, sessionId: String) = started(session)
@@ -108,7 +112,15 @@ internal object AndroidCast {
 @Composable
 actual fun PlayerCastButton() {
     val context = LocalContext.current
-    val cast = remember { AndroidCast.context(context) } ?: return
+    val cast = remember { AndroidCast.context(context) }
+    if (cast == null) {
+        // No Google Cast on this phone (no Google Play services): say so instead of hiding.
+        IconButton(
+            onClick = { NuvioToastController.show("Casting needs Google Play services, which this phone doesn't have") },
+            modifier = Modifier.size(48.dp),
+        ) { Icon(Icons.Rounded.Cast, contentDescription = "Cast to TV", tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(24.dp)) }
+        return
+    }
     AndroidCast.listen(cast)
     val casting by CastBridge.isCasting.collectAsState()
     val router = remember { MediaRouter.getInstance(context.applicationContext) }
@@ -127,7 +139,7 @@ actual fun PlayerCastButton() {
         router.addCallback(selector, callback, MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
         onDispose { router.removeCallback(callback) }
     }
-    if (!available && !casting) return
+    // Always shown; with no TV found yet, the picker keeps searching and explains what to check.
     val themed = remember { ContextThemeWrapper(context, androidx.appcompat.R.style.Theme_AppCompat_NoActionBar) }
     IconButton(
         onClick = {
@@ -140,7 +152,9 @@ actual fun PlayerCastButton() {
                     runCatching { MediaRouteControllerDialog(themed).show() }
                 }
             } else {
+                if (!available) NuvioToastController.show("Looking for TVs on your Wi-Fi…")
                 runCatching { MediaRouteChooserDialog(themed).apply { routeSelector = selector }.show() }
+                    .onFailure { NuvioToastController.show("Couldn't open the cast picker") }
             }
         },
         modifier = Modifier.size(48.dp),
@@ -148,7 +162,7 @@ actual fun PlayerCastButton() {
         Icon(
             if (casting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
             contentDescription = "Cast to TV",
-            tint = if (casting) Color(0xFF19A8FF) else Color.White,
+            tint = if (casting) Color(0xFF19A8FF) else if (available) Color.White else Color.White.copy(alpha = 0.7f),
             modifier = Modifier.size(24.dp),
         )
     }

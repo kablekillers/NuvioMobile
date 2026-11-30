@@ -94,3 +94,6 @@
 -dontwarn jcifs.**
 -keep class org.bouncycastle.** { *; }
 -dontwarn org.bouncycastle.**
+
+# Google Cast reads this class name from the manifest, so release builds must keep it.
+-keep class com.nuvio.app.features.cast.CastOptionsProvider { *; }

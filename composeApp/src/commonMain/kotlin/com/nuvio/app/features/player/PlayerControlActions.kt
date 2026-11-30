@@ -71,6 +71,8 @@ internal fun PlayerToolbar(
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
+        // Cast to a Chromecast / Google TV (shows when one is on the Wi-Fi).
+        com.nuvio.app.features.cast.PlayerCastButton()
         // Picture-in-picture: keep watching in a small window.
         val enterPip = rememberEnterPictureInPicture()
         if (enterPip != null) {

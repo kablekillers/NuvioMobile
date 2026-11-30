@@ -52,6 +52,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     partyPanelInset: Dp,
     dockPartyPanel: Boolean,
 ) {
+    ShareWithCast()
     val runtime = this
     val isInPip = rememberIsInPictureInPicture()
     val displayedPositionMs = scrubbingPositionMs ?: playbackSnapshot.positionMs

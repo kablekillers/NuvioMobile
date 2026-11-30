@@ -360,6 +360,9 @@ kotlin {
                 implementation("com.google.zxing:core:3.5.3")
                 // Music (ported from Nuvio One M): party server, secure prefs, sign-in tabs, YouTube engine
                 implementation("org.nanohttpd:nanohttpd:2.3.1")
+                // Casting from the phone player to Chromecast / Google TV.
+                implementation("com.google.android.gms:play-services-cast-framework:22.1.0")
+                implementation("androidx.mediarouter:mediarouter:1.7.0")
                 // Live TV (ported from Nuvio One M): settings store, SMB recordings
                 implementation("androidx.datastore:datastore-preferences:1.1.1")
                 implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")

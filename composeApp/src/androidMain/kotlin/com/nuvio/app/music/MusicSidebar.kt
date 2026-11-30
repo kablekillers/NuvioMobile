@@ -117,7 +117,7 @@ internal fun MusicSidebar(
             Spacer(Modifier.width(9.dp))
             Column {
                 Text(
-                    text = "NUVIO ONE",
+                    text = "KABLE KILLERS",
                     color = MusicPalette.text,
                     fontSize = 11.sp,
                     letterSpacing = 1.8.sp,

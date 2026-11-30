@@ -2498,7 +2498,7 @@
     <string name="music_drive_connected">Google Drive connected.</string>
     <string name="music_drive_couldnt_reach">Couldn't reach Google Drive.</string>
     <string name="music_drive_couldnt_reach_google">Couldn't reach Google. Try again.</string>
-    <string name="music_drive_folder_failed">Couldn't create the Nuvio Music folder in Drive.</string>
+    <string name="music_drive_folder_failed">Couldn't create the Kable Killers Music folder in Drive.</string>
     <string name="music_drive_no_local_music">No local music to upload.</string>
     <string name="music_drive_no_refresh_token">Google didn't return a refresh token. Try connecting again.</string>
     <string name="music_drive_sign_in_failed">Google sign-in failed (%1$s).</string>
@@ -2686,7 +2686,7 @@
     <string name="music_ui_no_sources_yet">No sources yet</string>
     <string name="music_ui_none_added">None added</string>
     <string name="music_ui_not_liked">Not liked</string>
-    <string name="music_ui_not_linked_to_nuvio_one">Not linked to Nuvio One</string>
+    <string name="music_ui_not_linked_to_nuvio_one">Not linked to Kable Killers</string>
     <string name="music_ui_not_signed_in">Not signed in</string>
     <string name="music_ui_nothing_downloaded_yet">Nothing downloaded yet</string>
     <string name="music_ui_nothing_matched">Nothing matched "%1$s". Try another spelling.</string>
@@ -2695,9 +2695,9 @@
     <string name="music_ui_nothing_to_explore">Nothing to explore</string>
     <string name="music_ui_nothing_to_play">Nothing to play</string>
     <string name="music_ui_now_playing">Now playing</string>
-    <string name="music_ui_now_playing_nuvio_one_music">NOW PLAYING · NUVIO ONE MUSIC</string>
+    <string name="music_ui_now_playing_nuvio_one_music">NOW PLAYING · KABLE KILLERS MUSIC</string>
     <string name="music_ui_nowplayingindicator">nowPlayingIndicator</string>
-    <string name="music_ui_nuvio_needs_permission_to_read_music_files_on_this_device_an">Nuvio needs permission to read music files on this device and on USB drives.</string>
+    <string name="music_ui_nuvio_needs_permission_to_read_music_files_on_this_device_an">Kable Killers needs permission to read music files on this device and on USB drives.</string>
     <string name="music_ui_offline">OFFLINE</string>
     <string name="music_ui_offline_library">Offline library</string>
     <string name="music_ui_on_this_device">On this device</string>
@@ -2724,7 +2724,7 @@
     <string name="music_ui_play_all">Play all</string>
     <string name="music_ui_play_folder">Play folder</string>
     <string name="music_ui_playing_from_device">PLAYING FROM THIS DEVICE</string>
-    <string name="music_ui_playing_from_nuvio">PLAYING FROM NUVIO MUSIC</string>
+    <string name="music_ui_playing_from_nuvio">PLAYING FROM KABLE KILLERS MUSIC</string>
     <string name="music_ui_playing_from_source">PLAYING FROM %1$s</string>
     <string name="music_ui_playlist">Playlist</string>
     <string name="music_ui_playlist_2">PLAYLIST</string>
@@ -2828,8 +2828,8 @@
     <string name="music_ui_unknown_artist">Unknown artist</string>
     <string name="music_ui_up_next">Up next</string>
     <string name="music_ui_upload_local_music">Upload local music</string>
-    <string name="music_ui_uploads_local_tracks_to_a_nuvio_music_folder_in_your_own_dri">Uploads local tracks to a “Nuvio Music” folder in your own Drive.</string>
-    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">use for YouTube and OneTube. Signing in links it to your Nuvio One profile, </string>
+    <string name="music_ui_uploads_local_tracks_to_a_nuvio_music_folder_in_your_own_dri">Uploads local tracks to a “Kable Killers Music” folder in your own Drive.</string>
+    <string name="music_ui_use_for_youtube_and_onetube_signing_in_links_it_to_your_nuvi">use for YouTube and OneTube. Signing in links it to your Kable Killers profile, </string>
     <string name="music_ui_use_the_on_screen_keyboard_if_you_prefer_only_a_token_derive">Use the on-screen keyboard if you prefer. Only a token derived from your password is stored.</string>
     <string name="music_ui_video_unavailable">Video unavailable</string>
     <string name="music_ui_video_upload">Video upload</string>
@@ -2839,7 +2839,7 @@
     <string name="music_ui_waiting_for_wi_fi_downloads_resume_on_an_unmetered_network">Waiting for Wi-Fi. Downloads resume on an unmetered network.</string>
     <string name="music_ui_waiting_for_you_to_approve_it">Waiting for you to approve it…</string>
     <string name="music_ui_we_opened_youtube_in_your_browser_enter_this_code_to_sign_in">We opened YouTube in your browser. Enter this code to sign in. </string>
-    <string name="music_ui_when_a_youtube_track_starts_nuvio_looks_for_the_same_title">When a YouTube track starts, Nuvio looks for the same title, </string>
+    <string name="music_ui_when_a_youtube_track_starts_nuvio_looks_for_the_same_title">When a YouTube track starts, Kable Killers looks for the same title, </string>
     <string name="music_ui_with_json_no_addon_code_runs_on_this_device">with JSON. No addon code runs on this device.</string>
     <string name="music_ui_your_collection">Your collection</string>
     <string name="music_ui_your_history">YOUR HISTORY</string>
@@ -2853,7 +2853,7 @@
     <string name="settings_tracking_device_code_copy">Copy code</string>
     <string name="whats_new_retry">Try again</string>
     <string name="youtube_settings_add">Add</string>
-    <string name="youtube_settings_link_to_nuvio">Link to Nuvio One</string>
+    <string name="youtube_settings_link_to_nuvio">Link to Kable Killers</string>
     <string name="youtube_sign_in">Sign in</string>
     <string name="youtube_ui_liked">Liked</string>
     <string name="youtube_ui_open">Open</string>

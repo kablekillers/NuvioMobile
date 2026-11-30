@@ -30,6 +30,9 @@ object KkLiveServer {
         val iptvFile = File(app.filesDir, "livetv/iptv_org_us.m3u")
         com.nuvio.app.features.livetv.KkCableLineup.saveIptv = { text -> iptvFile.parentFile?.mkdirs(); iptvFile.writeText(text) }
         com.nuvio.app.features.livetv.KkCableLineup.loadIptv = { iptvFile.takeIf { it.exists() }?.readText() }
+        val idsFile = File(app.filesDir, "livetv/guide_us2_ids.txt")
+        com.nuvio.app.features.livetv.KkCableLineup.saveGuideIds = { text -> idsFile.parentFile?.mkdirs(); idsFile.writeText(text) }
+        com.nuvio.app.features.livetv.KkCableLineup.loadGuideIds = { idsFile.takeIf { it.exists() }?.readText() }
         server = runCatching {
             Server().also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true) }
         }.getOrNull()
@@ -51,7 +54,19 @@ object KkLiveServer {
      */
     private suspend fun setUpPlaylists(app: Context) {
         val flags = app.getSharedPreferences("kk_livetv", Context.MODE_PRIVATE)
-        if (flags.getBoolean("cable_lineup_v1", false)) return
+        if (flags.getBoolean("cable_lineup_v1", false)) {
+            // The lineup now matches the TV app (and the guide uses exact ids): reload it once.
+            if (!flags.getBoolean("cable_lineup_v2", false)) {
+                kotlinx.coroutines.delay(3_000)
+                runCatching {
+                    val live = LiveTv.get(app)
+                    live.prefs.currentPlaylists().firstOrNull { it.url == com.nuvio.app.features.livetv.KkCableLineup.PLAYLIST_URL }
+                        ?.let { live.repository.refreshPlaylist(it.id) }
+                    flags.edit().putBoolean("cable_lineup_v2", true).apply()
+                }
+            }
+            return
+        }
         kotlinx.coroutines.delay(3_000)
         runCatching {
             val lineup = com.nuvio.app.features.livetv.KkCableLineup
@@ -65,7 +80,7 @@ object KkLiveServer {
             if (live.prefs.currentEpgSources().none { it.url == lineup.GUIDE_URL }) {
                 live.repository.addEpg(lineup.GUIDE_NAME, lineup.GUIDE_URL)
             }
-            flags.edit().putBoolean("cable_lineup_v1", true).putBoolean("playlist_added", true).apply()
+            flags.edit().putBoolean("cable_lineup_v1", true).putBoolean("cable_lineup_v2", true).putBoolean("playlist_added", true).apply()
         }
     }
 

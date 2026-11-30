@@ -384,6 +384,23 @@ object KableKillersBackup {
         }
     }
 
+    /**
+     * Sends a problem or crash report to the owner (saved on the backup service and emailed).
+     * Returns the report's short code ("KK-7F3QX2") for the customer to quote.
+     */
+    suspend fun sendReport(kind: String, text: String): Result<String> = runCatchingNonCancel {
+        check(enabled) { "Reports aren't set up in this build" }
+        val key = KableKillersBackupStorage.load(KEY_DEVICE_KEY)
+            ?: error("This phone isn't linked to Kable Killers yet. Open the app while signed in, then try again.")
+        val body = buildJsonObject {
+            put("kind", kind)
+            put("text", text)
+            put("app_version", AppVersionConfig.VERSION_NAME)
+        }
+        val response = post("/v1/report", body, bearer = key, deviceId = SyncClientIdentity.currentClientId())
+        response.string("code") ?: error("The report wasn't saved")
+    }
+
     /** New phone while Nuvio is down: prove the login with the owner's restore PIN. */
     suspend fun signInWithRestorePin(email: String, pin: String): Result<Unit> = runCatchingNonCancel {
         check(enabled) { "Backup isn't set up in this build" }

@@ -158,6 +158,7 @@ open class MainActivity : AppCompatActivity() {
         com.nuvio.app.features.sports.SportsReminderPlatform.initialize(applicationContext)
         // Game alerts for My Teams: check now, every 15 minutes, and again whenever teams change.
         com.nuvio.app.features.sports.SportsGameAlertsWorker.ensureScheduled(applicationContext)
+        com.nuvio.app.features.reports.CrashReports.sendPending()
         lifecycleScope.launch {
             com.nuvio.app.features.sports.SportsPreferences.state
                 .map { it.favoriteTeams to it.gameAlerts }

@@ -32,6 +32,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Crash reports: save what happened so it's sent to Kable Killers on the next start.
+        com.nuvio.app.features.reports.CrashReports.install(this)
         // Kable Killers Music (ported from Nuvio One M, GPL-3.0) lives in Android-only code
         // and is plugged into the shared Music tab here.
         com.nuvio.app.features.music.MusicHost.screen = { modifier ->

@@ -1144,6 +1144,11 @@ internal fun MainAppContent(
             )
         }
 
+        // Live TV's sports games open your sports add-ons' links the same way the Sports Hub does.
+        androidx.compose.runtime.SideEffect {
+            com.nuvio.app.features.livetv.LiveTvHost.openSportsItem = ::openHubItem
+        }
+
         fun openPartyMedia(media: PartyMedia) {
             if (navController.currentRoute is PlayerRoute) navController.popBackStack()
             val resumePositionMs = PartyRepository.playback.value

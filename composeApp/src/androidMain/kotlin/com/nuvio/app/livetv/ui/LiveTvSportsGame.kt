@@ -167,6 +167,8 @@ internal fun SportsGameScreen(
                                 GameChip(stringResource(Res.string.live_tv_ui_fix_channel), false, onFix)
                             }
                         }
+                        // Your Kable Killers sports add-ons' links for this game (same as the Sports Hub).
+                        addonLinksSection(ev)
                         item(key = "channels-h") { SectionTitle(stringResource(Res.string.live_tv_ui_watch_on_your_channels)) }
                         if (matches.isEmpty()) {
                             item(key = "channels-none") {
@@ -631,4 +633,49 @@ private fun lerp(start: Color, stop: Color, fraction: Float): Color {
         blue = start.blue + (stop.blue - start.blue) * f,
         alpha = start.alpha + (stop.alpha - start.alpha) * f,
     )
+}
+
+/** "Watch with your sports add-ons": the Sports Hub's links for this game, inside Live TV. */
+private fun androidx.compose.foundation.lazy.LazyListScope.addonLinksSection(ev: SportsEvent) {
+    val espnId = ev.id.takeIf { it.startsWith("espn:") }?.substringAfterLast(':') ?: return
+    if (com.nuvio.app.features.sports.SportsGameLinks.leagueFor(ev.leagueId) == null) return
+    item(key = "addons-h") { SectionTitle("Watch with your sports add-ons") }
+    item(key = "addons-list") { AddonLinks(ev.leagueId, espnId) }
+}
+
+@Composable
+private fun AddonLinks(leaguePath: String, espnId: String) {
+    var links by remember(espnId) { mutableStateOf<List<com.nuvio.app.features.sports.SportsCatalogMatch>?>(null) }
+    var searching by remember(espnId) { mutableStateOf(true) }
+    var missing by remember(espnId) { mutableStateOf(false) }
+    LaunchedEffect(espnId) {
+        val game = com.nuvio.app.features.sports.SportsGameLinks.eventFor(leaguePath, espnId)
+        if (game == null) { missing = true; searching = false; return@LaunchedEffect }
+        val found = com.nuvio.app.features.sports.SportsGameLinks.links(game) { partial -> if (partial.isNotEmpty()) links = partial }
+        links = found
+        searching = false
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val shown = links.orEmpty().take(15)
+        shown.forEach { m ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.07f))
+                    .clickable { com.nuvio.app.features.livetv.LiveTvHost.openSportsItem?.invoke(m.item) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color(0xFFF5B83D))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(m.item.name, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(m.addonName, color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+            }
+        }
+        when {
+            missing -> Text("Open this game in the Sports tab to find links.", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+            searching -> Text(if (shown.isEmpty()) "Checking your sports add-ons…" else "Still checking more add-ons…", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+            shown.isEmpty() -> Text("None of your sports add-ons have this game yet.", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }

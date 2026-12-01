@@ -40,6 +40,9 @@ object LiveTvHost {
     /** Replaces the player with another channel. Set by the app shell, which owns navigation. */
     var openChannel: ((LiveTvPlayRequest) -> Unit)? = null
 
+    /** Opens a sports add-on link (a game or channel from the Kable Killers sports add-ons). */
+    var openSportsItem: ((com.nuvio.app.features.home.MetaPreview) -> Unit)? = null
+
     /** Goes to the channel [delta] steps from [channelKey] in your list (1 next, -1 previous). */
     var zap: ((channelKey: String, delta: Int) -> Unit)? = null
 

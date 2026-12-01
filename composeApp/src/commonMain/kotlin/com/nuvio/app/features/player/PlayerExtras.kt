@@ -27,7 +27,9 @@ data class PlayerExtrasSettings(
     /** Start every video with night mode (dynamic range compression) on. */
     val nightModeByDefault: Boolean = false,
     /** Turn subtitles on while the device is muted, and back off when it is unmuted. */
-    val subtitlesOnMute: Boolean = false,
+    val subtitlesOnMute: Boolean = true,
+    /** Set once "subtitles on mute" has been switched on for profiles saved before it became the default. */
+    val subtitlesOnMuteDefaultApplied: Boolean = false,
     /** Show a picture of the video above the seek bar while scrubbing. */
     val scrubThumbnails: Boolean = true,
 )
@@ -50,6 +52,12 @@ object PlayerExtrasRepository {
             PlayerExtrasStorage.loadPayload()?.let { json.decodeFromString<PlayerExtrasSettings>(it) }
         }.getOrNull()
         if (stored != null) _state.value = stored
+        // Subtitles on mute is now on by default: switch it on once for every profile, after that
+        // the viewer's own choice sticks.
+        if (!_state.value.subtitlesOnMuteDefaultApplied) {
+            _state.update { it.copy(subtitlesOnMute = true, subtitlesOnMuteDefaultApplied = true) }
+            runCatching { PlayerExtrasStorage.savePayload(json.encodeToString(PlayerExtrasSettings.serializer(), _state.value)) }
+        }
     }
 
     /** The current settings, loading them first if needed. */

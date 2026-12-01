@@ -68,10 +68,39 @@ internal fun PlayerScreenRuntime.BindPlayerExtrasEffects() {
     // Subtitles on mute: turn the preferred subtitle on while muted, and back off afterwards.
     val muted by rememberMediaVolumeMuted()
     var autoEnabledIndex by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(muted, extras.subtitlesOnMute, subtitleTracks, playerController) {
+    var autoAddonKey by remember { mutableStateOf<String?>(null) }
+    val repoAddonSubtitles by SubtitleRepository.addonSubtitles.collectAsState()
+    val repoLoading by SubtitleRepository.isLoading.collectAsState()
+    var askedForAddonSubs by remember { mutableStateOf(false) }
+    LaunchedEffect(muted, extras.subtitlesOnMute, subtitleTracks, playerController, repoAddonSubtitles.size, repoLoading) {
         val controller = playerController ?: return@LaunchedEffect
         if (muted && extras.subtitlesOnMute) {
             val nothingShowing = selectedSubtitleIndex < 0 && !useCustomSubtitles
+            // No subtitles inside the video: use the add-ons' subtitles (fetch them if needed).
+            if (nothingShowing && subtitleTracks.isEmpty() && autoEnabledIndex == null && autoAddonKey == null) {
+                val available = addonSubtitles
+                if (available.isEmpty()) {
+                    if (!isLoadingAddonSubtitles && !repoLoading && !askedForAddonSubs) {
+                        askedForAddonSubs = true
+                        fetchAddonSubtitlesForActiveItem()
+                    }
+                    return@LaunchedEffect
+                }
+                val preferred = PlayerSettingsRepository.uiState.value.preferredSubtitleLanguage.lowercase()
+                    .takeUnless { it == SubtitleLanguageOption.NONE || it == SubtitleLanguageOption.DEVICE || it == SubtitleLanguageOption.FORCED }
+                    .orEmpty()
+                val pick = available.firstOrNull { sub ->
+                    val lang = sub.language.lowercase()
+                    preferred.isNotEmpty() && (lang == preferred || lang.take(2) == preferred.take(2))
+                } ?: available.firstOrNull { it.language.lowercase().startsWith("en") || "english" in it.display.lowercase() }
+                    ?: available.first()
+                selectedAddonSubtitleId = pick.selectionKey
+                selectedSubtitleIndex = -1
+                useCustomSubtitles = true
+                attachSelectedAddonSubtitleWithAutoSync(pick.url)
+                autoAddonKey = pick.selectionKey
+                return@LaunchedEffect
+            }
             if (nothingShowing && subtitleTracks.isNotEmpty() && autoEnabledIndex == null) {
                 val preferred = PlayerSettingsRepository.uiState.value.preferredSubtitleLanguage
                 val index = subtitleTracks.indexOfFirst { track ->
@@ -83,6 +112,17 @@ internal fun PlayerScreenRuntime.BindPlayerExtrasEffects() {
                 autoEnabledIndex = trackIndex
             }
         } else {
+            val autoAddon = autoAddonKey
+            if (autoAddon != null) {
+                // Turn the add-on subtitle back off, unless the viewer picked another one meanwhile.
+                if (useCustomSubtitles && selectedAddonSubtitleId == autoAddon) {
+                    controller.clearExternalSubtitleAndSelect(-1)
+                    useCustomSubtitles = false
+                    selectedAddonSubtitleId = null
+                    selectedSubtitleIndex = -1
+                }
+                autoAddonKey = null
+            }
             val auto = autoEnabledIndex
             if (auto != null) {
                 // Only undo it if the viewer didn't pick something else in the meantime.

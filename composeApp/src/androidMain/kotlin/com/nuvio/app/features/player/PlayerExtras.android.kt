@@ -1,6 +1,9 @@
 package com.nuvio.app.features.player
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.graphics.Bitmap
@@ -12,12 +15,14 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import com.nuvio.app.core.storage.ProfileScopedKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -201,7 +206,31 @@ internal actual fun rememberMediaVolumeMuted(): State<Boolean> {
             }
         }
         context.contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, observer)
-        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+        // Newer Android versions no longer report volume changes through Settings,
+        // so also listen for the system's volume broadcast.
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                state.value = audioManager.isMediaMuted()
+            }
+        }
+        val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply {
+            addAction("android.media.STREAM_MUTE_CHANGED_ACTION")
+        }
+        val registered = runCatching {
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }.isSuccess
+        onDispose {
+            context.contentResolver.unregisterContentObserver(observer)
+            if (registered) runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+    // Safety net in case neither signal arrives on this phone.
+    LaunchedEffect(audioManager) {
+        while (isActive) {
+            val now = audioManager.isMediaMuted()
+            if (state.value != now) state.value = now
+            delay(1_000)
+        }
     }
     return state
 }

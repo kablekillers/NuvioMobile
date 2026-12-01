@@ -1,9 +1,9 @@
-name: Kable Killers Mobile 0.9.9 Stable Release
+name: Kable Killers Mobile 0.9.10 Stable Release
 
 on:
   push:
     branches:
-      - release-0.9.9
+      - release-0.9.10
 
 permissions:
   contents: write
@@ -150,7 +150,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.9.9
+          tag=v0.9.10
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $tag already exists; refusing overwrite"
             exit 1
@@ -161,8 +161,8 @@ jobs:
           test "${#artifacts[@]}" -eq 4
           (cd dist && sha256sum -c SHA256SUMS.txt)
           mkdir -p "$RUNNER_TEMP/previous-release"
-          gh release download "v0.9.8" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Kable-Killers-Mobile-v0.9.8-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
+          gh release download "v0.9.9" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Kable-Killers-Mobile-v0.9.9-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
           reference=$("$build_tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-release/"*.apk |
             awk '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u | head -1)
           test -n "$reference"
@@ -175,19 +175,19 @@ jobs:
             test "$cert" = "$reference"
             "$build_tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/final-badging.txt"
             grep -Fq "name='com.kablekillers.mobile'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionCode='174'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionName='0.9.9'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionCode='175'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionName='0.9.10'" "$RUNNER_TEMP/final-badging.txt"
             if grep -q '^application-debuggable' "$RUNNER_TEMP/final-badging.txt"; then exit 1; fi
           done
           cat > dist/RELEASE_NOTES.md <<'NOTES'
-          - Sports Hub games show both team logos side by side
-          - Faster link testing: best quality first, six at a time, verified links on top
-          - Subtitles turn on automatically when you mute, now on by default and using add-on subtitles when needed
-          - Includes previous 0.9.8 features (add-on links on Live TV sports games, cleaner game links)
+          - Sports Hub searches PenguPlay and CNCVerse Bridge again
+          - Game pages show a search progress bar, and no add-on can hold a page up for more than 8 seconds
+          - Links that name both teams are tested; ones that really play get a Working tag and move to the top
+          - Includes previous 0.9.9 features (matchup logos, faster link testing, subtitles on mute by default)
           NOTES
           gh release create "$tag" "${artifacts[@]}" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Kable Killers Mobile 0.9.9" \
+            --title "Kable Killers Mobile 0.9.10" \
             --notes-file dist/RELEASE_NOTES.md
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease |
             jq -e --argjson count 5 '.isDraft and (.isPrerelease | not) and ((.assets | length) == $count) and all(.assets[]; .size > 0)'

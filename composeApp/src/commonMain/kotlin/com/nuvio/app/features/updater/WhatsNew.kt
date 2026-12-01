@@ -48,6 +48,11 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.10" to listOf(
+            "Sports Hub searches PenguPlay and CNCVerse Bridge again.",
+            "Game pages show how the search is going (\"Searching your add-ons · 3 of 8\"), and one slow add-on can no longer hold the page up.",
+            "Links that name both teams are tested when the search finishes; the ones that really play get a ⚡ Working tag and move to the top.",
+        ),
         "0.9.9" to listOf(
             "Sports Hub games now show both team logos side by side.",
             "Faster sports links: the best-quality links are tested first, six at a time, and links that really play move to the top with a Verified tag.",

@@ -1,9 +1,9 @@
-name: Kable Killers Mobile 0.9.7 Stable Release
+name: Kable Killers Mobile 0.9.8 Stable Release
 
 on:
   push:
     branches:
-      - release-0.9.7
+      - release-0.9.8
 
 permissions:
   contents: write
@@ -150,7 +150,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.9.7
+          tag=v0.9.8
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $tag already exists; refusing overwrite"
             exit 1
@@ -161,8 +161,8 @@ jobs:
           test "${#artifacts[@]}" -eq 4
           (cd dist && sha256sum -c SHA256SUMS.txt)
           mkdir -p "$RUNNER_TEMP/previous-release"
-          gh release download "v0.9.6" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Kable-Killers-Mobile-v0.9.6-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
+          gh release download "v0.9.7" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Kable-Killers-Mobile-v0.9.7-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
           reference=$("$build_tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-release/"*.apk |
             awk '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u | head -1)
           test -n "$reference"
@@ -175,21 +175,18 @@ jobs:
             test "$cert" = "$reference"
             "$build_tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/final-badging.txt"
             grep -Fq "name='com.kablekillers.mobile'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionCode='172'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionName='0.9.7'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionCode='173'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionName='0.9.8'" "$RUNNER_TEMP/final-badging.txt"
             if grep -q '^application-debuggable' "$RUNNER_TEMP/final-badging.txt"; then exit 1; fi
           done
           cat > dist/RELEASE_NOTES.md <<'NOTES'
-          - Cast button in the player (Chromecast / Google TV)
-          - Report a problem button in the player, plus automatic crash reports
-          - Install Apps lists every app from the Kable Killers store
-          - Live TV has the same channel lineup and TV guide as the Kable Killers TV app
-          - Music player branding fixed (Kable Killers everywhere)
-          - Includes previous 0.9.6 features (cable lineup Live TV with guide)
+          - Live TV sports game pages show links from your sports add-ons
+          - Cleaner game links: other games with the same city or team name, and foreign feeds, are left out
+          - Includes previous 0.9.7 features (cast button, Report a problem, store apps, Live TV matching the TV app)
           NOTES
           gh release create "$tag" "${artifacts[@]}" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Kable Killers Mobile 0.9.7" \
+            --title "Kable Killers Mobile 0.9.8" \
             --notes-file dist/RELEASE_NOTES.md
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease |
             jq -e --argjson count 5 '.isDraft and (.isPrerelease | not) and ((.assets | length) == $count) and all(.assets[]; .size > 0)'

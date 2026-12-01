@@ -48,6 +48,10 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.8" to listOf(
+            "Live TV's sports games now show links from your sports add-ons, right on the game page.",
+            "Cleaner game links: other games with the same city or team name, and foreign feeds, are left out.",
+        ),
         "0.9.7" to listOf(
             "Cast to your TV: tap the cast button at the top of the player to send what you're watching to a Chromecast or Google TV.",
             "Report a problem: tap the flag at the top of the player to tell Kable Killers about a link or channel that isn't working.",

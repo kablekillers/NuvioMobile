@@ -48,6 +48,11 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.9" to listOf(
+            "Sports Hub games now show both team logos side by side.",
+            "Faster sports links: the best-quality links are tested first, six at a time, and links that really play move to the top with a Verified tag.",
+            "Subtitles on mute is now on by default: turn the volume all the way down and subtitles come on, even when they come from your subtitle add-ons.",
+        ),
         "0.9.8" to listOf(
             "Live TV's sports games now show links from your sports add-ons, right on the game page.",
             "Cleaner game links: other games with the same city or team name, and foreign feeds, are left out.",

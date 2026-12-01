@@ -715,8 +715,10 @@ internal fun StreamList(
     val uiState = if (!liveCheck) rawUiState else rawUiState.copy(
         groups = rawUiState.groups
             .map { group ->
-                if (!hideDead) group
-                else group.copy(streams = group.streams.filter { LiveLinkChecker.health(it) != LinkHealth.Dead })
+                val kept = if (!hideDead) group.streams
+                else group.streams.filter { LiveLinkChecker.health(it) != LinkHealth.Dead }
+                // Links that really played first, then the sharpest picture.
+                group.copy(streams = kept.sortedByDescending { LiveLinkChecker.rank(it) })
             }
             // Sports: Sports Streams first, then Flix-Streams, StremVerse, Nebula Sports, then the rest.
             .sortedBy { SportsAddonPriority.rank(it.addonName, it.addonId) },

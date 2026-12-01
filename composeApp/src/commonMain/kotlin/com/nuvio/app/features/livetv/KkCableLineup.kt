@@ -1,7 +1,6 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.features.addons.httpRequestRaw
-import com.nuvio.app.features.streams.probeLiveLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -415,9 +414,14 @@ object KkCableLineup {
      */
     suspend fun resolve(slug: String): KkResolvedStream? {
         val channel = bySlug(slug) ?: return null
-        iptvLinks()[slug].orEmpty().take(3).forEach { link ->
-            val alive = withTimeoutOrNull(5_000) { runCatching { probeLiveLink(link.url, link.headers) }.getOrNull() }
-            if (alive != false) return KkResolvedStream(link.url, link.headers, "iptv-org")
+        val iptv = iptvLinks()[slug].orEmpty()
+        if (iptv.isNotEmpty()) {
+            // Tested six at a time, best quality first; the first that really plays wins.
+            val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(
+                iptv.map { it.url to it.headers },
+                iptv.map { it.name + " " + it.flags },
+            )
+            if (pick != null) iptv[pick].let { return KkResolvedStream(it.url, it.headers, "iptv-org") }
         }
         val (stream, url) = KkLiveChannels.addonLinksMatching { match(it) == channel }.firstOrNull() ?: return null
         return KkResolvedStream(

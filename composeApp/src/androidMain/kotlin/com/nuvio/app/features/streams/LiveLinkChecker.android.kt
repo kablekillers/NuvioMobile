@@ -27,30 +27,65 @@ private sealed interface Probe {
  * so a good link is never hidden.
  */
 internal actual suspend fun probeLiveLink(url: String, headers: Map<String, String>): Boolean? =
+    when (probeLiveLinkDetailed(url, headers).state) {
+        LiveProbeState.Dead -> false
+        LiveProbeState.Verified -> true
+        LiveProbeState.Unclear -> null
+    }
+
+private val videoTypes = Regex("""video/|mpegurl|octet-stream|dash\+xml|mp2t""", RegexOption.IGNORE_CASE)
+private val resolutionAttr = Regex("""RESOLUTION=\d+x(\d+)""")
+
+/** Highest picture height listed in a master playlist (0 if none). */
+private fun playlistHeight(lines: List<String>): Int =
+    lines.filter { it.startsWith("#EXT-X-STREAM-INF") }
+        .mapNotNull { resolutionAttr.find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        .maxOrNull() ?: 0
+
+/** A playlist that actually lists something to play (a segment or a variant). */
+private fun hasMedia(lines: List<String>): Boolean {
+    lines.forEachIndexed { i, line ->
+        if (line.startsWith("#EXTINF") || line.startsWith("#EXT-X-STREAM-INF")) {
+            if (lines.drop(i + 1).firstOrNull { !it.startsWith("#") } != null) return true
+        }
+    }
+    return false
+}
+
+internal actual suspend fun probeLiveLinkDetailed(url: String, headers: Map<String, String>): LiveProbe =
     withContext(Dispatchers.IO) {
         when (val first = fetchStart(url, headers)) {
-            Probe.HostDown -> false
-            Probe.NoAnswer -> null
+            Probe.HostDown -> LiveProbe(LiveProbeState.Dead)
+            Probe.NoAnswer -> LiveProbe(LiveProbeState.Unclear)
             is Probe.Answer -> {
-                if (isGoneStatus(first.code)) return@withContext false
-                if (first.code !in 200..299) return@withContext null
+                if (isGoneStatus(first.code)) return@withContext LiveProbe(LiveProbeState.Dead)
+                if (first.code !in 200..299) return@withContext LiveProbe(LiveProbeState.Unclear)
                 val text = first.body.decodeToString()
                 if (text.trimStart().startsWith("#EXTM3U")) {
                     val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                    val height = playlistHeight(lines)
+                    if (!hasMedia(lines)) return@withContext LiveProbe(LiveProbeState.Unclear, height)
                     val variantIndex = lines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF") }
                     val variant = if (variantIndex >= 0) lines.drop(variantIndex + 1).firstOrNull { !it.startsWith("#") } else null
                     if (variant != null) {
-                        val variantUrl = runCatching { URI(url).resolve(variant).toString() }.getOrNull() ?: return@withContext true
+                        val variantUrl = runCatching { URI(url).resolve(variant).toString() }.getOrNull()
+                            ?: return@withContext LiveProbe(LiveProbeState.Verified, height)
                         val second = fetchStart(variantUrl, headers)
-                        if (second == Probe.HostDown) return@withContext false
-                        if (second is Probe.Answer && isGoneStatus(second.code)) return@withContext false
+                        if (second == Probe.HostDown) return@withContext LiveProbe(LiveProbeState.Dead, height)
+                        if (second is Probe.Answer && isGoneStatus(second.code)) return@withContext LiveProbe(LiveProbeState.Dead, height)
+                        if (second !is Probe.Answer || second.code !in 200..299) return@withContext LiveProbe(LiveProbeState.Unclear, height)
                     }
-                    return@withContext true
+                    return@withContext LiveProbe(LiveProbeState.Verified, height)
                 }
                 val looksHtml = first.contentType?.contains("text/html", ignoreCase = true) == true ||
                     htmlStart.containsMatchIn(text.take(200))
                 // A web page where a video file / playlist should be is an error or "offline" page.
-                if (looksHtml && mediaPath.containsMatchIn(url)) false else true
+                when {
+                    looksHtml && mediaPath.containsMatchIn(url) -> LiveProbe(LiveProbeState.Dead)
+                    !looksHtml && first.body.isNotEmpty() && first.contentType?.let { videoTypes.containsMatchIn(it) } == true ->
+                        LiveProbe(LiveProbeState.Verified)
+                    else -> LiveProbe(LiveProbeState.Unclear)
+                }
             }
         }
     }

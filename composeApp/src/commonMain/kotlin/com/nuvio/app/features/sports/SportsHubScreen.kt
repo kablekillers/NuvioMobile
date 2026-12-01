@@ -689,9 +689,9 @@ internal fun SportsHubScreen(
                     else -> {
                         // Links tested in the background; clearly dead ones drop out (unless all are).
                         val dead = multiviewChoices.count { LiveLinkChecker.health(it) == LinkHealth.Dead }
-                        val working = if (dead in 1 until multiviewChoices.size) {
+                        val working = (if (dead in 1 until multiviewChoices.size) {
                             multiviewChoices.filter { LiveLinkChecker.health(it) != LinkHealth.Dead }
-                        } else multiviewChoices
+                        } else multiviewChoices).sortedByDescending { LiveLinkChecker.rank(it) }
                         val hidden = multiviewChoices.size - working.size
                         Text(
                             "Pick a link · ${working.size} found" + if (hidden > 0) " · $hidden not working (hidden)" else "",
@@ -1099,6 +1099,7 @@ private fun GameRow(event: SportsEvent, showLeague: Boolean = false, onClick: ()
     ) {
         val away = event.away
         val home = event.home
+        if (away != null && home != null) MatchupArt(away, home, event.league)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Mixed lists (All, College BB men's + women's…): say which league.
             if (showLeague) Text(event.league.shortLabel, color = HubAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1117,6 +1118,47 @@ private fun GameRow(event: SportsEvent, showLeague: Boolean = false, onClick: ()
             }
             Text(event.displayStatus(), color = statusColor, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
         }
+    }
+}
+
+/** Matchup artwork: both team logos on one small card, split on a diagonal. */
+@Composable
+private fun MatchupArt(away: SportsCompetitor, home: SportsCompetitor, league: SportsLeague) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .size(width = 78.dp, height = 50.dp)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    0f to Color(0xFF26211A), 0.5f to Color(0xFF1A1714), 0.5f to Color(0xFF15131A), 1f to Color(0xFF1E1A24),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.08f), shape),
+    ) {
+        Box(Modifier.align(Alignment.Center).width(1.dp).height(60.dp).graphicsLayer { rotationZ = 28f }.background(CinemaGold.Base.copy(alpha = 0.35f)))
+        MatchupLogo(away, league, Modifier.align(Alignment.CenterStart).padding(start = 6.dp))
+        MatchupLogo(home, league, Modifier.align(Alignment.CenterEnd).padding(end = 6.dp))
+    }
+}
+
+@Composable
+private fun MatchupLogo(team: SportsCompetitor, league: SportsLeague, modifier: Modifier) {
+    val logo = team.logoUrl?.takeIf { league.isCollegeBasketball || league == SportsLeague.WNBA }
+        ?: teamLogoUrl(league, team.abbreviation)
+        ?: team.logoUrl
+    val fallback: @Composable () -> Unit = {
+        Text(team.shortLabel.take(3), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+    Box(modifier.size(30.dp), contentAlignment = Alignment.Center) {
+        if (logo == null) fallback() else SubcomposeAsyncImage(
+            model = logo,
+            contentDescription = team.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(30.dp),
+            loading = { fallback() },
+            error = { fallback() },
+        )
     }
 }
 

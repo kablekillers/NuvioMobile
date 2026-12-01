@@ -15,7 +15,6 @@ import com.nuvio.app.features.sports.SportsContentKind
 import com.nuvio.app.features.sports.SportsLiveTv
 import com.nuvio.app.features.sports.SportsMultiviewSourceSelection
 import com.nuvio.app.features.sports.SportsMultiviewStreamResolver
-import com.nuvio.app.features.streams.probeLiveLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -369,15 +368,14 @@ object KkLiveChannels {
         val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug }
             ?: channels(force = true).firstOrNull { it.slug == slug }
             ?: return@withContext null
-        val candidates = streamsFor(channel).map { (stream, url) ->
+        val found = streamsFor(channel)
+        val candidates = found.map { (stream, url) ->
             KkResolvedStream(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName)
         }
         if (candidates.isEmpty()) return@withContext null
-        // Check the first few quickly; the first one that answers wins (unknown counts as fine).
-        for (candidate in candidates.take(5)) {
-            val alive = withTimeoutOrNull(6_000) { runCatching { probeLiveLink(candidate.url, candidate.headers) }.getOrNull() }
-            if (alive != false) return@withContext candidate
-        }
-        candidates.first()
+        // Best quality first, six at a time; the first link that really plays wins.
+        val labels = found.map { (stream, _) -> listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ") }
+        val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(candidates.map { it.url to it.headers }, labels)
+        candidates.getOrNull(pick ?: 0) ?: candidates.first()
     }
 }

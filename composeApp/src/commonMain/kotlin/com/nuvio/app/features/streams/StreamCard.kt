@@ -129,6 +129,17 @@ internal fun StreamCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
                 }
+                if (LiveLinkChecker.health(stream) == LinkHealth.Verified) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val h = LiveLinkChecker.height(stream)
+                    Text(
+                        text = if (h > 0) "⚡ Verified · ${h}p" else "⚡ Verified",
+                        color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
                 if (partyLabel != null) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

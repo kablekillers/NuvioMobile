@@ -2,6 +2,7 @@ package com.nuvio.app.features.sports
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -275,7 +276,7 @@ internal fun SportsHubScreen(
         (shownBoard?.events.orEmpty() + combinedBoards.flatMap { it.events }).firstOrNull { it.id == selected.id && it.league == selected.league } ?: selected
     }
     val activeAddons = remember(addons.addons) {
-        addons.addons.filter { it.isActive && !SportsAddonPriority.excludedFromHub(it) }.map { it.copy(isRefreshing = false, errorMessage = null) }
+        addons.addons.filter { it.isActive }.map { it.copy(isRefreshing = false, errorMessage = null) }
     }
     LaunchedEffect(multiviewPending) {
         val source = multiviewPending ?: return@LaunchedEffect
@@ -1269,16 +1270,25 @@ private fun SportsGameDetail(
     var teamIndex by remember(event.id) { mutableStateOf(0) }
     val owner = LocalLifecycleOwner.current
     var searching by remember(event.id, event.status, addons) { mutableStateOf(sources == null) }
+    var progress by remember(event.id, event.status, addons) { mutableStateOf<SportsSearchProgress?>(null) }
     LaunchedEffect(event.id, event.status, addons) {
         if (sources == null) searching = true
         // Links appear as each add-on answers; the slowest one no longer holds up the rest.
-        val found = SportsAddonDiscovery.find(event.league, listOf(event), addons, replays) { partial ->
-            val shown = gameSources(event, partial)
-            if (shown.isNotEmpty()) sources = shown
-        }
+        val found = SportsAddonDiscovery.find(
+            event.league, listOf(event), addons, replays,
+            onPartial = { partial ->
+                val shown = gameSources(event, partial)
+                if (shown.isNotEmpty()) sources = shown
+            },
+            onProgress = { progress = it },
+        )
         sources = gameSources(event, found)
         searching = false
+        progress = null
+        // Then check the links that name both teams; the ones that really play move to the top.
+        SportsLinkVerifier.verify(sources.orEmpty(), addons)
     }
+    val shownSources = sources?.let { SportsLinkVerifier.ordered(it) }
     LaunchedEffect(event.id, event.status, owner) {
         if (!event.league.usesTeamStats) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -1324,14 +1334,17 @@ private fun SportsGameDetail(
                     else -> "Watch game"
                 })
             }
+            progress?.takeIf { searching && it.total > 0 }?.let { p ->
+                item { SearchProgressBar(p) }
+            }
             when {
                 sources == null -> item { HubMessage("Checking enabled sports add-ons…") }
                 sources.orEmpty().isEmpty() && searching -> item { HubMessage("Checking enabled sports add-ons…") }
                 sources.orEmpty().isEmpty() -> item { HubMessage("No matching stream found in enabled sports add-ons.") }
                 event.status == SportsEventStatus.FINAL -> {
                     // Full games first, then the short highlight clips, each under its own heading.
-                    val full = sources.orEmpty().filter { it.kind != SportsContentKind.HIGHLIGHT }
-                    val clips = sources.orEmpty().filter { it.kind == SportsContentKind.HIGHLIGHT }
+                    val full = shownSources.orEmpty().filter { it.kind != SportsContentKind.HIGHLIGHT }
+                    val clips = shownSources.orEmpty().filter { it.kind == SportsContentKind.HIGHLIGHT }
                     if (full.isNotEmpty()) {
                         item { HubMessage("Full game replays") }
                         items(full) { source -> SourceCard(source, onOpenStream) }
@@ -1341,14 +1354,14 @@ private fun SportsGameDetail(
                         items(clips) { source -> SourceCard(source, onOpenStream) }
                     }
                 }
-                else -> items(sources.orEmpty()) { source ->
+                else -> items(shownSources.orEmpty()) { source ->
                     Column {
                         SourceCard(source, onOpenStream)
                         AddToMultiviewButton { onAddToMultiview(source) }
                     }
                 }
             }
-            if (searching && !sources.isNullOrEmpty()) {
+            if (searching && !sources.isNullOrEmpty() && progress == null) {
                 item { HubMessage("Still checking more add-ons…") }
             }
             if (event.league.usesTeamStats || event.league == SportsLeague.UFC) {
@@ -1402,6 +1415,23 @@ private fun StatLine(name: String, values: List<String>, columns: Int, emphasize
     }
 }
 
+/** "Searching your add-ons · X of Y (Z%)" with a bar, while the game page's search runs. */
+@Composable
+private fun SearchProgressBar(progress: SportsSearchProgress) {
+    val fraction by animateFloatAsState(progress.done.toFloat() / progress.total.coerceAtLeast(1), label = "search_progress")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            "Searching your add-ons · ${progress.done} of ${progress.total} (${progress.percent}%)",
+            color = HubMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(RoundedCornerShape(50)).background(CinemaGold.brush))
+        }
+    }
+}
+
 @Composable
 private fun SourceCard(source: SportsCatalogMatch, onOpenStream: (MetaPreview) -> Unit) {
     val interaction = remember { MutableInteractionSource() }
@@ -1424,6 +1454,9 @@ private fun SourceCard(source: SportsCatalogMatch, onOpenStream: (MetaPreview) -
         Column(Modifier.weight(1f)) {
             Text(source.item.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(source.addonName, color = HubMuted, fontSize = 12.sp, maxLines = 1)
+            if (SportsLinkVerifier.isWorking(source)) {
+                Text("⚡ Working", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
             if (com.nuvio.app.features.streams.LinkMemory.workedBefore(source.item.id, source.item.name, source.addonName)) {
                 Text("✓ Worked last time", color = HubAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }

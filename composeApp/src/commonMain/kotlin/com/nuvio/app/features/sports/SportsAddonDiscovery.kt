@@ -25,26 +25,37 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** How far a game-page search is: add-ons finished out of add-ons asked. */
+internal data class SportsSearchProgress(val done: Int, val total: Int) {
+    val percent: Int get() = if (total <= 0) 100 else (done * 100 / total)
+}
+
 internal object SportsAddonDiscovery {
-    private val catalogRequests = Semaphore(10)
+    private val catalogRequests = Semaphore(14)
     // Premium add-ons (Sports Streams, Flix-Streams, StremVerse, Nebula) get their own lane,
     // so a pile of slow live TV lists can never crowd them out.
     private val premiumRequests = Semaphore(6)
 
-    /** One page with the right lane, a timeout, and (premium) one retry after a failure. */
-    private suspend fun fetchPage(premium: Boolean, block: suspend () -> CatalogPage): CatalogPage? {
-        val attempts = if (premium) 2 else 1
-        repeat(attempts) { attempt ->
-            val page = (if (premium) premiumRequests else catalogRequests).withPermit {
-                withTimeoutOrNull(if (premium) 10_000L else 8_000L) {
-                    runCatching { block() }.getOrElse { if (it is CancellationException) throw it; null }
+    /** Each catalog request gets 8 seconds, so one slow add-on can't hold up a game page. */
+    private const val REQUEST_TIMEOUT_MILLIS = 8_000L
+
+    /**
+     * One page with the right lane and an 8-second limit. Premium add-ons get one quick retry
+     * when the first try fails fast (an error, not a timeout), still inside the same 8 seconds.
+     */
+    private suspend fun fetchPage(premium: Boolean, block: suspend () -> CatalogPage): CatalogPage? =
+        (if (premium) premiumRequests else catalogRequests).withPermit {
+            withTimeoutOrNull(REQUEST_TIMEOUT_MILLIS) {
+                val attempts = if (premium) 2 else 1
+                var page: CatalogPage? = null
+                for (attempt in 0 until attempts) {
+                    page = runCatching { block() }.getOrElse { if (it is CancellationException) throw it; null }
+                    if (page != null) break
+                    if (attempt < attempts - 1) delay(500)
                 }
+                page
             }
-            if (page != null) return page
-            if (attempt < attempts - 1) delay(1_000)
         }
-        return null
-    }
 
     /** Results stay fresh long enough to cover open a stream → Back → pick another. */
     private const val CACHE_TTL_MILLIS = 5 * 60_000L
@@ -91,6 +102,7 @@ internal object SportsAddonDiscovery {
     /** A search in progress: what has come in so far, and the finished result. */
     private class Search(
         val partial: MutableStateFlow<List<SportsCatalogMatch>>,
+        val progress: MutableStateFlow<SportsSearchProgress?>,
         val result: Deferred<List<SportsCatalogMatch>>,
     )
 
@@ -110,15 +122,17 @@ internal object SportsAddonDiscovery {
         addons: List<ManagedAddon>,
         replays: Boolean,
         onPartial: ((List<SportsCatalogMatch>) -> Unit)? = null,
+        onProgress: ((SportsSearchProgress) -> Unit)? = null,
     ): List<SportsCatalogMatch> {
         val key = findKey(league, events, addons, replays)
         cached(key)?.let { return it }
         val search = inFlightLock.withLock {
             inFlight[key] ?: run {
                 val partial = MutableStateFlow<List<SportsCatalogMatch>>(emptyList())
+                val progress = MutableStateFlow<SportsSearchProgress?>(null)
                 val result = searchScope.async(start = CoroutineStart.LAZY) {
                     try {
-                        val (found, premiumMissed) = findUncached(league, events, addons, replays, partial)
+                        val (found, premiumMissed) = findUncached(league, events, addons, replays, partial, progress)
                         // Don't hold on to an empty result, or one where a premium add-on didn't answer
                         // (a network blip would otherwise hide its links for minutes); try again next time.
                         if (found.isNotEmpty() && !premiumMissed) store(key, found)
@@ -127,14 +141,15 @@ internal object SportsAddonDiscovery {
                         inFlightLock.withLock { inFlight.remove(key) }
                     }
                 }
-                Search(partial, result).also { inFlight[key] = it }
+                Search(partial, progress, result).also { inFlight[key] = it }
             }
         }
         search.result.start()
-        if (onPartial == null) return search.result.await()
+        if (onPartial == null && onProgress == null) return search.result.await()
         return coroutineScope {
-            val watcher = launch { search.partial.collect { if (it.isNotEmpty()) onPartial(it) } }
-            try { search.result.await() } finally { watcher.cancel() }
+            val watcher = launch { search.partial.collect { if (it.isNotEmpty()) onPartial?.invoke(it) } }
+            val progressWatcher = launch { search.progress.collect { p -> if (p != null) onProgress?.invoke(p) } }
+            try { search.result.await() } finally { watcher.cancel(); progressWatcher.cancel() }
         }
     }
 
@@ -153,6 +168,7 @@ internal object SportsAddonDiscovery {
         addons: List<ManagedAddon>,
         replays: Boolean,
         partial: MutableStateFlow<List<SportsCatalogMatch>>? = null,
+        progress: MutableStateFlow<SportsSearchProgress?>? = null,
     ): Pair<List<SportsCatalogMatch>, Boolean> = withContext(Dispatchers.Default) {
         var premiumMissed = false
         val soFar = ArrayList<SportsCatalogMatch>()
@@ -162,12 +178,28 @@ internal object SportsAddonDiscovery {
         // Live channels (CNCBridge etc.) carrying these games: their items are channel names, not game titles.
         val channelTerms = if (replays) emptySet() else SportsChannelMatcher.terms(league, events)
         val channelQueries = if (replays) emptyList() else SportsChannelMatcher.searchQueries(league, events)
-        val requests: List<Deferred<List<SportsCatalogMatch>>> = addons.filter { it.isActive }.flatMap { addon ->
-            val manifest = addon.manifest ?: return@flatMap emptyList<Deferred<List<SportsCatalogMatch>>>()
+        // Progress: an add-on is done once every one of its catalog requests answered or timed out.
+        val routesByAddon = addons.filter { it.isActive }.mapNotNull { addon ->
+            val manifest = addon.manifest ?: return@mapNotNull null
+            val routes = SportsAddonCatalogs.routes(manifest, league, replays, expanded = !isIos)
+            if (routes.isEmpty()) null else Triple(addon, manifest, routes)
+        }
+        val remaining = routesByAddon.map { it.third.size }.toIntArray()
+        val progressLock = Mutex()
+        var addonsDone = 0
+        progress?.value = SportsSearchProgress(0, routesByAddon.size)
+        suspend fun routeFinished(addonIndex: Int) = progressLock.withLock {
+            remaining[addonIndex] -= 1
+            if (remaining[addonIndex] == 0) {
+                addonsDone += 1
+                progress?.value = SportsSearchProgress(addonsDone, routesByAddon.size)
+            }
+        }
+        val requests: List<Deferred<List<SportsCatalogMatch>>> = routesByAddon.flatMapIndexed { addonIndex, (addon, manifest, routes) ->
             val listed = SportsAddonCatalogs.isListedProvider(manifest)
             val premium = SportsAddonPriority.rank(addon.displayTitle, manifest.id, manifest.name) < 4
-            SportsAddonCatalogs.routes(manifest, league, replays, expanded = !isIos).map { catalog ->
-                async {
+            routes.map { catalog ->
+                async { try {
                     val answer = try {
                         val required = catalog.extra.filter { it.isRequired }
                         if (required.any { it.name !in setOf("search", "genre", "skip") }) return@async emptyList()
@@ -268,7 +300,9 @@ internal object SportsAddonDiscovery {
                         }
                     }
                     answer
-                }
+                } finally {
+                    withContext(kotlinx.coroutines.NonCancellable) { routeFinished(addonIndex) }
+                } }
             }
         }
         // Premium add-ons first (Sports Streams, Flix-Streams, StremVerse, Nebula), best match first within each.

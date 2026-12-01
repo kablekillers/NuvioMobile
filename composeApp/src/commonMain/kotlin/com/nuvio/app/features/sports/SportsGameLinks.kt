@@ -20,16 +20,16 @@ object SportsGameLinks {
     }
 
     private fun addons(): List<ManagedAddon> =
-        AddonRepository.uiState.value.addons.filter { it.isActive && !SportsAddonPriority.excludedFromHub(it) }
+        AddonRepository.uiState.value.addons.filter { it.isActive }
 
     /** Links for the game, best first; [onPartial] gets them as each add-on answers. */
     suspend fun links(event: SportsEvent, onPartial: ((List<SportsCatalogMatch>) -> Unit)? = null): List<SportsCatalogMatch> {
         val replays = event.status == SportsEventStatus.FINAL
         fun shape(found: List<SportsCatalogMatch>) = rememberedFirst(found.filter { it.score > 0 })
             .sortedBy { if (replays && it.kind != SportsContentKind.REPLAY) 1 else 0 }
-        val found = SportsAddonDiscovery.find(event.league, listOf(event), addons(), replays) { partial ->
+        val found = SportsAddonDiscovery.find(event.league, listOf(event), addons(), replays, onPartial = { partial ->
             onPartial?.invoke(shape(partial))
-        }
+        })
         return shape(found)
     }
 }

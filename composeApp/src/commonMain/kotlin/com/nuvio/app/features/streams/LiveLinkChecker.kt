@@ -160,7 +160,11 @@ internal object LiveLinkChecker {
      * The first working link from [candidates] (url + headers), tested best quality first, six at a
      * time. Unclear answers count as fine when nothing is verified. null only when every one is dead.
      */
-    suspend fun firstWorking(candidates: List<Pair<String, Map<String, String>>>, labels: List<String> = emptyList()): Int? {
+    suspend fun firstWorking(
+        candidates: List<Pair<String, Map<String, String>>>,
+        labels: List<String> = emptyList(),
+        requireVerified: Boolean = false,
+    ): Int? {
         if (candidates.isEmpty()) return null
         val order = candidates.indices.sortedByDescending { advertisedHeight(labels.getOrNull(it).orEmpty()) }
         var fallback: Int? = null
@@ -187,6 +191,7 @@ internal object LiveLinkChecker {
             probes.firstOrNull { it.second == LiveProbeState.Verified }?.let { return it.first }
             if (fallback == null) fallback = probes.firstOrNull { it.second == LiveProbeState.Unclear }?.first
         }
+        if (requireVerified) return null
         return fallback ?: order.drop(started).firstOrNull()
     }
 }

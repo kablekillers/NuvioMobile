@@ -238,7 +238,10 @@ internal object SportsAddonDiscovery {
                             ) return@mapNotNull null
                             val gameScore = matcher.score(item.name)
                             // A channel showing the game ranks after real game matches.
-                            val score = if (gameScore == 0 && SportsChannelMatcher.matches(item.name, channelTerms)) 1 else gameScore
+                            // (Something named "X vs Y" is a game, not a channel: "Jong Ajax vs Roda | NL: ESPN".)
+                            val score = if (gameScore == 0 && !SportsEventMatcher.isMatchup(item.name) &&
+                                SportsChannelMatcher.matches(item.name, channelTerms)
+                            ) 1 else gameScore
                             if (useRecordingMetadata) {
                                 if (!SportsRecordingClassifier.accepts(manifest.id, catalog, item, league, score)) return@mapNotNull null
                             } else if (score == 0 && !unscoredAllowed) return@mapNotNull null

@@ -44,3 +44,24 @@ class SportsGameAlertsTest {
         assertEquals(0, SportsGameAlerts.evaluate(listOf(game(SportsEventStatus.FINAL, "Final", "3", "0")), prefs, emptyMap(), 9_000_000L).first.size)
     }
 }
+
+class SportsMatchupTest {
+    private val game = SportsEvent(
+        id = "NFL:1", league = SportsLeague.NFL, title = "Panthers at Buccaneers", startTimeEpochMillis = 0L,
+        status = SportsEventStatus.SCHEDULED, providerName = "ESPN",
+        competitors = listOf(
+            SportsCompetitor("Carolina Panthers", "CAR"),
+            SportsCompetitor("Tampa Bay Buccaneers", "TB", isHome = true),
+        ),
+    )
+
+    @Test
+    fun otherSportsSameCitiesAreNotThisGame() {
+        assertEquals(0, SportsEventMatcher.score(game, "Florida Panthers vs Tampa Bay Lightning"))
+        assertTrue(SportsEventMatcher.score(game, "Tampa Bay Buccaneers vs Carolina Panthers") > 0)
+        assertTrue(SportsEventMatcher.score(game, "LIVE: Carolina Panthers at Tampa Bay Buccaneers") > 0)
+        assertTrue(SportsEventMatcher.isMatchup("JONG AJAX VS RODA - | 8K EXCLUSIVE | NL: ESPN PPV 23"))
+        assertTrue(SportsChannelMatcher.isForeignOrLoop("JONG AJAX VS RODA - | 8K EXCLUSIVE | NL: ESPN PPV 23"))
+        assertTrue(!SportsChannelMatcher.isForeignOrLoop("US : ESPN HD"))
+    }
+}

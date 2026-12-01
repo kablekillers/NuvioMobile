@@ -68,6 +68,10 @@ internal object SportsChannelMatcher {
             if (tokens.any { it in countryCodes }) return true
             if (tag.length <= 8 && tag !in usTags) return true
         }
+        // A country tag later in the name: "8K EXCLUSIVE | NL: ESPN PPV 23".
+        Regex("""(?:^|[|\s])([A-Za-z]{2,3})\s*:\s""").findAll(name).forEach { match ->
+            if (match.groupValues[1].lowercase() in countryCodes) return true
+        }
         // "(NL) ESPN PLAY ESPN", "[BR] ESPN"
         Regex("""^\s*[\[(]([A-Za-z]{2,5})[\])]\s*\S""").find(name)?.let { match ->
             if (match.groupValues[1].lowercase() in countryCodes) return true

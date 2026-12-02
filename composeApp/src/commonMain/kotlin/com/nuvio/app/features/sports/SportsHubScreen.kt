@@ -1223,9 +1223,45 @@ private fun teamLogoUrl(league: SportsLeague, abbreviation: String?): String? {
 }
 
 private fun gameSources(event: SportsEvent, found: List<SportsCatalogMatch>): List<SportsCatalogMatch> =
-    rememberedFirst(found.filter { it.score > 0 })
+    rememberedFirst(found.filter { it.score > 0 && !isForeignFeed(it.item.name) })
         // Finished games: full replays before highlights.
         .sortedBy { if (event.status == SportsEventStatus.FINAL && it.kind != SportsContentKind.REPLAY) 1 else 0 }
+
+private val regionalFlag = Regex("""[\x{1F1E6}-\x{1F1FF}]{2}""")
+private val foreignTag = Regex("""\((canada|ca|mx|mexico|uk|es|espa[nñ]ol|latino?|fr|de|br|ar|pt)\)|\bcanada\b""", RegexOption.IGNORE_CASE)
+
+/** A non-US feed (a country flag other than 🇺🇸, or "(Canada)"): kept off game pages. */
+internal fun isForeignFeed(name: String): Boolean {
+    if (foreignTag.containsMatchIn(name)) return true
+    return regionalFlag.findAll(name).any { it.value != "\uD83C\uDDFA\uD83C\uDDF8" }
+}
+
+private val feedNoise = Regex(
+    """\b(us|usa|sd|hd|fhd|uhd|4k|1080p?|720p?|geo.?blocked|live|backup|alt|ch\s*\d+|feed\s*\d*)\b|[^a-z0-9 ]""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Same channel in several versions ("NBA TV", "US| NBA TV FHD", "NBA TV SD") → one key. */
+private fun channelKey(name: String): String =
+    name.replace(regionalFlag, " ").lowercase().replace(feedNoise, " ").replace(Regex("""\s+"""), " ").trim()
+
+/** One card on the game page: a link, or several links from one add-on combined. */
+internal data class SourceGroup(val key: String, val members: List<SportsCatalogMatch>) {
+    val lead: SportsCatalogMatch get() = members.firstOrNull { SportsLinkVerifier.isWorking(it) } ?: members.first()
+}
+
+/**
+ * Combines an add-on's many links for a game into one card: all its game feeds together, and each
+ * channel's versions (SD/HD/FHD/US|…) together. Order follows the first link of each group.
+ */
+internal fun groupSources(list: List<SportsCatalogMatch>): List<SourceGroup> {
+    val groups = LinkedHashMap<String, MutableList<SportsCatalogMatch>>()
+    list.forEach { source ->
+        val kind = if (source.score >= 50) "game" else "ch:" + channelKey(source.item.name)
+        groups.getOrPut(source.addonName + "|" + kind) { mutableListOf() } += source
+    }
+    return groups.map { (key, members) -> SourceGroup(key, members) }
+}
 
 /** Links that played before go first; ones that just failed go last (order kept otherwise). */
 internal fun rememberedFirst(list: List<SportsCatalogMatch>): List<SportsCatalogMatch> =
@@ -1354,10 +1390,14 @@ private fun SportsGameDetail(
                         items(clips) { source -> SourceCard(source, onOpenStream) }
                     }
                 }
-                else -> items(shownSources.orEmpty()) { source ->
+                else -> items(groupSources(shownSources.orEmpty()), key = { it.key }) { group ->
                     Column {
-                        SourceCard(source, onOpenStream)
-                        AddToMultiviewButton { onAddToMultiview(source) }
+                        if (group.members.size == 1) {
+                            SourceCard(group.lead, onOpenStream)
+                        } else {
+                            SourceGroupCard(group, onOpenStream, onAddToMultiview)
+                        }
+                        AddToMultiviewButton { onAddToMultiview(group.lead) }
                     }
                 }
             }
@@ -1432,8 +1472,42 @@ private fun SearchProgressBar(progress: SportsSearchProgress) {
     }
 }
 
+/** Several links from one add-on in one card: plays the best one; "Show all" lists the rest. */
 @Composable
-private fun SourceCard(source: SportsCatalogMatch, onOpenStream: (MetaPreview) -> Unit) {
+private fun SourceGroupCard(
+    group: SourceGroup,
+    onOpenStream: (MetaPreview) -> Unit,
+    onAddToMultiview: (SportsCatalogMatch) -> Unit,
+) {
+    var open by remember(group.key) { mutableStateOf(false) }
+    val lead = group.lead
+    val isGame = group.key.endsWith("|game")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SourceCard(
+            lead,
+            onOpenStream,
+            subtitle = lead.addonName + " · " + group.members.size + (if (isGame) " game feeds combined" else " versions combined"),
+        )
+        Text(
+            if (open) "Hide other links ▴" else "Show all ${group.members.size} links ▾",
+            color = HubAccent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = !open }.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        if (open) {
+            group.members.filter { it !== lead }.forEach { member ->
+                Column(Modifier.padding(start = 16.dp)) {
+                    SourceCard(member, onOpenStream)
+                    AddToMultiviewButton { onAddToMultiview(member) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceCard(source: SportsCatalogMatch, onOpenStream: (MetaPreview) -> Unit, subtitle: String? = null) {
     val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -1453,7 +1527,7 @@ private fun SourceCard(source: SportsCatalogMatch, onOpenStream: (MetaPreview) -
         }
         Column(Modifier.weight(1f)) {
             Text(source.item.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(source.addonName, color = HubMuted, fontSize = 12.sp, maxLines = 1)
+            Text(subtitle ?: source.addonName, color = HubMuted, fontSize = 12.sp, maxLines = 1)
             if (SportsLinkVerifier.isWorking(source)) {
                 Text("⚡ Working", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }

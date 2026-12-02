@@ -14,3 +14,13 @@ class LiveQualityTest {
         assertEquals(3_500_000.0, advertisedBitrate("HLS 3.5 Mbps"))
     }
 }
+
+class ForeignFeedTest {
+    @Test
+    fun spotsForeignFeeds() {
+        kotlin.test.assertTrue(com.nuvio.app.features.sports.isForeignFeed("NBA TV (Canada)"))
+        kotlin.test.assertTrue(com.nuvio.app.features.sports.isForeignFeed("NBA TV 🇲🇽"))
+        kotlin.test.assertFalse(com.nuvio.app.features.sports.isForeignFeed("NBA TV 🇺🇸"))
+        kotlin.test.assertFalse(com.nuvio.app.features.sports.isForeignFeed("US| NBA TV FHD"))
+    }
+}

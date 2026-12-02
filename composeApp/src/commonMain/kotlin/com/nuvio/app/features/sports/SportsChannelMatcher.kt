@@ -117,10 +117,14 @@ internal object SportsChannelMatcher {
     private val excluded = Regex("""\b(news|weather|replays?|highlights?|recaps?|condensed)\b""", RegexOption.IGNORE_CASE)
 
     // Empty event slots ("📺 - NO EVENT STREAMING - | 8K EXCLUSIVE | US: ESPN+ PPV 100") aren't a game.
+    // ESPN+ event slots and dated program slots ("US (ESPN+ 416) | NFL Network: The Insiders (2026-12-02 23:00)")
+    // are one scheduled show, not the channel.
+    private val programSlot = Regex("""espn\s*\+|espn\s*plus|\(\s*20\d\d-\d\d-\d\d[ T]\d""", RegexOption.IGNORE_CASE)
     private val emptySlot = Regex("""no\s*events?\s*(streaming|live|scheduled|on)?|no\s*stream|\boffline\b|coming\s*soon|\bstandby\b""", RegexOption.IGNORE_CASE)
 
     fun matches(channelName: String, terms: Set<String>): Boolean {
         if (terms.isEmpty() || excluded.containsMatchIn(channelName) || emptySlot.containsMatchIn(channelName) ||
+            programSlot.containsMatchIn(channelName) ||
             isForeignOrLoop(channelName)
         ) return false
         val name = words(channelName)

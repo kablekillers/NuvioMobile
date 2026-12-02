@@ -1241,8 +1241,18 @@ private val feedNoise = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-/** Same channel in several versions ("NBA TV", "US| NBA TV FHD", "NBA TV SD") → one key. */
-private fun channelKey(name: String): String =
+private val localAffiliate = Regex("""\b(cbs|fox|nbc|abc|cw)\b.*\(?\b[KW][A-Z]{2,3}\b\)?|\(?\b[KW][A-Z]{2,3}\b\)?.*\b(cbs|fox|nbc|abc|cw)\b""", RegexOption.IGNORE_CASE)
+private val networkWord = Regex("""\b(cbs|fox|nbc|abc|cw)\b""", RegexOption.IGNORE_CASE)
+
+/** Same channel in several versions ("NBA TV", "US| NBA TV FHD", "NBA TV SD") → one key; local CBS/FOX… stations → one. */
+private fun channelKey(name: String): String {
+    if (localAffiliate.containsMatchIn(name.replace(regionalFlag, " ")) && Regex("""\b[KW][A-Z]{2,3}\b""").containsMatchIn(name)) {
+        networkWord.find(name)?.let { return it.value.lowercase() + " local stations" }
+    }
+    return channelKeyPlain(name)
+}
+
+private fun channelKeyPlain(name: String): String =
     name.replace(regionalFlag, " ").lowercase().replace(feedNoise, " ").replace(Regex("""\s+"""), " ").trim()
 
 /** One card on the game page: a link, or several links from one add-on combined. */

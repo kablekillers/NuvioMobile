@@ -35,3 +35,12 @@ class EmptySlotTest {
         kotlin.test.assertTrue(m.matches("US: ESPN HD", terms))
     }
 }
+
+class ProgramSlotTest {
+    @Test
+    fun skipsProgramSlots() {
+        val m = com.nuvio.app.features.sports.SportsChannelMatcher
+        kotlin.test.assertFalse(m.matches("US (ESPN+ 416) | NFL Network: The Insiders (2026-12-02 23:00:05)", setOf("nflnetwork")))
+        kotlin.test.assertTrue(m.matches("USA | NFL NETWORK", setOf("nflnetwork")))
+    }
+}

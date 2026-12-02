@@ -69,6 +69,12 @@ internal object SportsEventMatcher {
         "us", "usa", "mnf", "tnf", "snf", "monday", "thursday", "sunday", "night", "football", "basketball",
         "hockey", "baseball", "college", "replay", "full", "highlights", "today", "tonight", "et", "pt", "ct", "pm", "am",
     )
+    /** Words shared by many teams' names (cities, "state"…) — never enough on their own. */
+    private val placeWords = setOf(
+        "los", "angeles", "la", "new", "york", "ny", "city", "san", "st", "saint", "louis", "bay", "north", "south",
+        "east", "west", "united", "fc", "sc", "club", "de", "the", "of",
+    )
+
     private val matchupSplit = Regex("""\s+(?:vs\.?|v\.?|at)\s+|\s*@\s*""", RegexOption.IGNORE_CASE)
     private val leftCut = Regex(""".*[\]|:–]\s*|.*\s-\s""")
     private val rightCut = Regex("""\s*[\[(|:,–].*|\s-\s.*""")
@@ -140,6 +146,8 @@ internal object SportsEventMatcher {
             val a = first.count { it in title }
             val b = second.count { it in title }
             if (a == 0 || b == 0) return 0
+            // City words alone aren't a team: "Los Angeles FC vs St. Louis City" is not Chiefs at Rams.
+            if (first.none { it in title && it !in placeWords } || second.none { it in title && it !in placeWords }) return 0
             return 50 + (a * 10) + (b * 10)
         }
         if (event.title.size < 2) return 0

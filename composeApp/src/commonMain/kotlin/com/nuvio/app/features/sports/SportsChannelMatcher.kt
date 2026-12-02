@@ -98,6 +98,17 @@ internal object SportsChannelMatcher {
         return (broadcast + leagueChannels(league)).toSet()
     }
 
+    /** The league's own channels as search words ("NBA TV", "SEC Network"…). */
+    fun leagueChannelNames(league: SportsLeague): List<String> = when (league) {
+        SportsLeague.NFL -> listOf("NFL Network", "RedZone")
+        SportsLeague.NBA -> listOf("NBA TV")
+        SportsLeague.MLB -> listOf("MLB Network")
+        SportsLeague.NHL -> listOf("NHL Network")
+        SportsLeague.COLLEGE_FOOTBALL, SportsLeague.NCAA_MEN, SportsLeague.NCAA_WOMEN ->
+            listOf("SEC Network", "Big Ten Network", "ACC Network", "ESPNU")
+        else -> emptyList()
+    }
+
     /** Search words for channel catalogs that only answer searches. */
     fun searchQueries(league: SportsLeague, events: List<SportsEvent>): List<String> =
         events.flatMap { it.broadcasts }.flatMap { it.split('/', ',', '&') }.map { it.trim() }

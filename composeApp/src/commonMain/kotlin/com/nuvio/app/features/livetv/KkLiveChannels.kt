@@ -141,7 +141,11 @@ object KkLiveChannels {
     }
 
     private fun liveCatalogs(manifest: AddonManifest): List<AddonCatalog> =
-        manifest.catalogs.filter { catalog ->
+        if (com.nuvio.app.features.sports.SportsAddonCatalogs.isPenguPlay(manifest)) {
+            // ~190 groups: only its clean channel lists, not the PPV / fixture groups.
+            com.nuvio.app.features.sports.SportsAddonCatalogs.penguChannelLists
+                .mapNotNull { id -> manifest.catalogs.firstOrNull { it.id == id } }
+        } else manifest.catalogs.filter { catalog ->
             catalog.type.lowercase() in liveTypes &&
                 !notChannels.containsMatchIn("${catalog.id} ${catalog.name}") &&
                 manifest.resources.any { it.name == "stream" && (it.types.isEmpty() || catalog.type in it.types) } &&

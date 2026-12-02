@@ -205,8 +205,11 @@ internal object SportsAddonDiscovery {
                         if (required.any { it.name !in setOf("search", "genre", "skip") }) return@async emptyList()
                         val genres = SportsAddonCatalogs.genreValues(catalog, league)
                         if (genres.isEmpty()) return@async emptyList()
-                        val searchRequired = required.any { it.name == "search" }
-                        val searchTerms: List<String?> = if (searchRequired) {
+                        val searchRequired = required.any { it.name == "search" } || SportsAddonCatalogs.prefersSearch(catalog)
+                        val searchTerms: List<String?> = if (SportsAddonCatalogs.prefersSearch(catalog)) {
+                            // Thousands of channels: ask only for the game's networks (ESPN, NBA TV…).
+                            (channelQueries + SportsChannelMatcher.leagueChannelNames(league)).distinct()
+                        } else if (searchRequired) {
                             // Unlisted live TV add-ons are only asked for the networks, not every team.
                             if (listed) (deepSearchQueries(league, events) + channelQueries).distinct() else channelQueries
                         } else listOf(null)

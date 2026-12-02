@@ -124,7 +124,11 @@ internal object SportsLiveTv {
     private val requests = Semaphore(8)
 
     private fun liveCatalogs(manifest: AddonManifest, label: Regex): List<AddonCatalog> =
-        manifest.catalogs.filter { catalog ->
+        if (SportsAddonCatalogs.isPenguPlay(manifest)) {
+            val ids = if (label === eventLabel) SportsAddonCatalogs.penguEventLists
+                else SportsAddonCatalogs.penguChannelLists.take(2)
+            ids.mapNotNull { id -> manifest.catalogs.firstOrNull { it.id == id } }
+        } else manifest.catalogs.filter { catalog ->
             val text = "${catalog.id} ${catalog.name}"
             catalog.type in liveTypes && !replayLabel.containsMatchIn(text) && label.containsMatchIn(text) &&
                 manifest.resources.any { it.name == "stream" && (it.types.isEmpty() || catalog.type in it.types) }

@@ -16,6 +16,68 @@ object SportsAddonCatalogs {
     private const val FREE_SPORTS_STREAMS = "community.sports.fly"
     const val NUVIO_LIVE = "community.nuvio.live-sports"
     const val STREMVERSE = "com.stremverse.org"
+    const val PENGUPLAY = "com.penguplay"
+
+    /**
+     * PenguPlay (with Live TV on) lists ~190 channel groups. Only its fixture lists are used:
+     * the league's own list, the sport's list and Live Now, plus its channel list searched
+     * by the game's networks (ESPN, NBA TV…) — never the hundreds of PPV / team channel groups.
+     */
+    private fun penguPlayRoutes(addon: AddonManifest, league: SportsLeague, replays: Boolean): List<AddonCatalog> {
+        if (replays) return emptyList()
+        val leagueList = when (league) {
+            SportsLeague.NFL -> "nfl"
+            SportsLeague.COLLEGE_FOOTBALL -> "cfb"
+            SportsLeague.NBA -> "nba"
+            SportsLeague.WNBA -> "wnba"
+            SportsLeague.NCAA_MEN, SportsLeague.NCAA_WOMEN -> "cbb"
+            SportsLeague.MLB -> "mlb"
+            SportsLeague.COLLEGE_BASEBALL -> "college-baseball"
+            SportsLeague.NHL -> "nhl"
+            SportsLeague.NCAA_HOCKEY_MEN, SportsLeague.NCAA_HOCKEY_WOMEN -> "college-hockey"
+            SportsLeague.MLS -> "mls"
+            SportsLeague.ATP -> "atp"
+            SportsLeague.WTA -> "wta"
+            SportsLeague.FORMULA_1 -> "f1"
+            SportsLeague.NASCAR -> "nascar"
+            SportsLeague.INDYCAR -> "indycar"
+            SportsLeague.UFC -> "ufc"
+            SportsLeague.PGA -> "pga"
+            else -> null
+        }?.let { "pp-live-league-$it" }
+        val sportList = when (league.catalogSport) {
+            "american_football" -> "pp-live-american_football"
+            "basketball" -> "pp-live-basketball"
+            "baseball" -> "pp-live-baseball"
+            "hockey" -> "pp-live-hockey"
+            "football" -> "pp-live-football"
+            "tennis" -> "pp-live-tennis"
+            "motor_sports" -> "pp-live-motorsport"
+            "fight" -> "pp-live-mma"
+            "golf" -> "pp-live-golf"
+            else -> null
+        }
+        val wanted = listOfNotNull(leagueList, sportList, "pp-live-live-now", PENGU_CHANNELS)
+        return addon.catalogs.filter { it.id in wanted }
+    }
+
+    private const val PENGU_CHANNELS = "pp-live-channels"
+
+    fun isPenguPlay(addon: AddonManifest): Boolean = providerId(addon) == PENGUPLAY
+
+    /** PenguPlay's clean channel lists (its PenguTV groups and the US network list), for Live TV. */
+    val penguChannelLists = listOf(
+        "pp-live-pengutv-sports", "pp-live-network-us", "pp-live-pengutv-entertainment", "pp-live-pengutv-news",
+        "pp-live-pengutv-kids", "pp-live-pengutv-movies", "pp-live-pengutv-documentary", "pp-live-pengutv-lifestyle",
+        "pp-live-pengutv-music", "pp-live-country-us",
+    )
+
+    /** PenguPlay's lists of games happening now / soon. */
+    val penguEventLists = listOf("pp-live-live-now", "pp-live-upcoming")
+
+    /** Channel lists too big to read whole: searched by the game's networks instead. */
+    internal fun prefersSearch(catalog: AddonCatalog): Boolean =
+        catalog.id == PENGU_CHANNELS && catalog.extra.any { it.name == "search" }
 
     fun routes(
         addon: AddonManifest,
@@ -23,6 +85,7 @@ object SportsAddonCatalogs {
         replays: Boolean = false,
         expanded: Boolean = league.androidOnly,
     ): List<AddonCatalog> {
+        if (providerId(addon) == PENGUPLAY) return penguPlayRoutes(addon, league, replays)
         val routed = if (expanded) expandedRoutes(addon, league, replays) else curatedRoutes(addon, league, replays)
         return (routed + channelAndHighlightCatalogs(addon, league, replays)).distinct()
     }
@@ -30,7 +93,11 @@ object SportsAddonCatalogs {
     /** Custom StremVerse manifests (MediaFlow / subscriber token) may not keep the stock ID. */
     private fun providerId(addon: AddonManifest): String {
         val identity = (addon.id + " " + addon.name).lowercase().filter(Char::isLetterOrDigit)
-        return if ("stremverse" in identity) STREMVERSE else addon.id
+        return when {
+            "stremverse" in identity -> STREMVERSE
+            "penguplay" in identity -> PENGUPLAY
+            else -> addon.id
+        }
     }
 
     private val highlightCatalog = Regex("""highlights?""", RegexOption.IGNORE_CASE)

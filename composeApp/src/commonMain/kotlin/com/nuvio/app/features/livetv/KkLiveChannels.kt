@@ -392,8 +392,8 @@ object KkLiveChannels {
 
     /** Asks each add-on's searchable live channel list for [name]; keeps results that are this channel. */
     private suspend fun searchSources(name: String, test: (String) -> Boolean): List<KkChannelSource> = coroutineScope {
-        AddonRepository.uiState.value.addons.filter { it.isActive }.flatMap { addon ->
-            val manifest = addon.manifest ?: return@flatMap emptyList()
+        val jobs: List<kotlinx.coroutines.Deferred<List<KkChannelSource>>> = AddonRepository.uiState.value.addons.filter { it.isActive }.flatMap { addon ->
+            val manifest = addon.manifest ?: return@flatMap emptyList<kotlinx.coroutines.Deferred<List<KkChannelSource>>>()
             manifest.catalogs.filter { catalog ->
                 catalog.type.lowercase() in liveTypes &&
                     catalog.extra.any { it.name == "search" } &&
@@ -422,7 +422,8 @@ object KkLiveChannels {
                         .map { KkChannelSource(addon.displayTitle, it.type, it.id, it.name) }
                 }
             }
-        }.awaitAll().flatten()
+        }
+        jobs.awaitAll().flatten()
     }
 
     /** Gets the add-on channel list ready in the background, so a back-up link is found fast. */

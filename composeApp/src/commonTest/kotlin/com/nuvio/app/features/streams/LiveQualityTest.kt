@@ -24,3 +24,14 @@ class ForeignFeedTest {
         kotlin.test.assertFalse(com.nuvio.app.features.sports.isForeignFeed("US| NBA TV FHD"))
     }
 }
+
+class EmptySlotTest {
+    @Test
+    fun skipsEmptySlotsAndEspnPlus() {
+        val terms = setOf("espn")
+        val m = com.nuvio.app.features.sports.SportsChannelMatcher
+        kotlin.test.assertFalse(m.matches("📺 - NO EVENT STREAMING - | 8K EXCLUSIVE | US: ESPN+ PPV 100", terms))
+        kotlin.test.assertFalse(m.matches("US: ESPN+ 12", terms))
+        kotlin.test.assertTrue(m.matches("US: ESPN HD", terms))
+    }
+}

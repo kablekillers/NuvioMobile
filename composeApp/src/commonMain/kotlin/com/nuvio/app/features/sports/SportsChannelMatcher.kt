@@ -105,15 +105,21 @@ internal object SportsChannelMatcher {
 
     private val excluded = Regex("""\b(news|weather|replays?|highlights?|recaps?|condensed)\b""", RegexOption.IGNORE_CASE)
 
+    // Empty event slots ("📺 - NO EVENT STREAMING - | 8K EXCLUSIVE | US: ESPN+ PPV 100") aren't a game.
+    private val emptySlot = Regex("""no\s*events?\s*(streaming|live|scheduled|on)?|no\s*stream|\boffline\b|coming\s*soon|\bstandby\b""", RegexOption.IGNORE_CASE)
+
     fun matches(channelName: String, terms: Set<String>): Boolean {
-        if (terms.isEmpty() || excluded.containsMatchIn(channelName) || isForeignOrLoop(channelName)) return false
+        if (terms.isEmpty() || excluded.containsMatchIn(channelName) || emptySlot.containsMatchIn(channelName) ||
+            isForeignOrLoop(channelName)
+        ) return false
         val name = words(channelName)
         // A term matches a run of whole words: "fox" fits "FOX 5 New York" but not "Foxtel".
         for (start in name.indices) {
             val run = StringBuilder()
             for (end in start until minOf(name.size, start + 4)) {
                 run.append(name[end])
-                if (run.toString() in terms) return true
+                // "ESPN+" / "Apple TV+" are streaming services, not the "ESPN" / "Apple TV" channel.
+                if (run.toString() in terms && name.getOrNull(end + 1) != "plus") return true
             }
         }
         return false

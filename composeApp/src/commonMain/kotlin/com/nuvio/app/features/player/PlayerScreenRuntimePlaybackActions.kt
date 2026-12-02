@@ -495,6 +495,30 @@ internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
 internal val AndroidPlaybackEngine.switchTarget: AndroidPlaybackEngine
     get() = if (this == AndroidPlaybackEngine.Libmpv) AndroidPlaybackEngine.ExoPlayer else AndroidPlaybackEngine.Libmpv
 
+/**
+ * Some links can't jump in ExoPlayer (an MKV without an index, or a server that won't send a
+ * part of the file): a seek would send the movie back to the start. Those seeks reopen the
+ * movie in the MPV player at the chosen time instead. Returns true when it did that.
+ */
+internal fun PlayerScreenRuntime.seekInOtherEngineIfStuck(targetMs: Long): Boolean {
+    val controller = playerController ?: return false
+    if (controller.isSeekable || controller.playbackEngine != AndroidPlaybackEngine.ExoPlayer) return false
+    if (playbackSnapshot.durationMs <= 0L) return false
+    flushWatchProgress()
+    activeInitialPositionMs = targetMs.coerceAtLeast(0L)
+    activeInitialProgressFraction = null
+    rememberCurrentTrackPreferenceForEngineSwitch(AndroidPlaybackEngine.Libmpv)
+    playbackEngineOverride = AndroidPlaybackEngine.Libmpv
+    engineFailoverDisarmed = true
+    showGestureFeedback(
+        GestureFeedbackState(
+            messageRes = Res.string.player_engine_switching_manual_message,
+            messageArgs = listOf(AndroidPlaybackEngine.Libmpv.label),
+        ),
+    )
+    return true
+}
+
 internal fun PlayerScreenRuntime.switchPlaybackEngine() {
     val target = playerController?.playbackEngine?.switchTarget ?: return
     flushWatchProgress()

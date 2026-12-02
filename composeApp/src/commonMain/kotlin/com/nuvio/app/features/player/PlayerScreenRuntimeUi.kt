@@ -518,7 +518,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     scrubbingPositionMs = null
                 } else {
                     finishTimelineScrub(targetMs)
-                    playerController?.seekTo(targetMs)
+                    if (!seekInOtherEngineIfStuck(targetMs)) playerController?.seekTo(targetMs)
                     scheduleProgressSyncAfterSeek()
                     publishPartyPlayback(positionMs = targetMs)
                 }
@@ -601,7 +601,7 @@ private fun BoxScope.RenderPlaybackOverlays(
                 val requestedMs = if (durationMs > 0L) action.targetMs.coerceAtMost(durationMs - 1) else action.targetMs
                 val seekMs = if (isPartyControlLocked) ownSeekTarget(requestedMs) else requestedMs
                 if (seekMs != null) {
-                    playerController?.seekTo(seekMs)
+                    if (!seekInOtherEngineIfStuck(seekMs)) playerController?.seekTo(seekMs)
                     scheduleProgressSyncAfterSeek()
                     publishPartyPlayback(positionMs = seekMs)
                     skipIntervalDismissed = true

@@ -5,6 +5,8 @@ import androidx.compose.ui.Modifier
 
 interface PlayerEngineController {
     val playbackEngine: AndroidPlaybackEngine? get() = null
+    /** False when the stream can't jump to another time (some MKV / proxy links): a seek would restart it. */
+    val isSeekable: Boolean get() = true
     fun play()
     fun pause()
     fun seekTo(positionMs: Long)

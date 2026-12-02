@@ -317,6 +317,7 @@ private fun ExoPlayerSurface(
         resolvedMediaItem.isLocalFileSource()
     }
 
+    val latestSourceUrlForSeek = rememberUpdatedState(sourceUrl)
     val extractorsFactory = remember(sourceUrl) {
         DefaultExtractorsFactory()
             .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS)
@@ -1034,6 +1035,10 @@ private fun ExoPlayerSurface(
                 override fun seekTo(positionMs: Long) {
                     exoPlayer.seekTo(positionMs.coerceAtLeast(0L))
                 }
+
+                override val isSeekable: Boolean
+                    get() = exoPlayer.duration <= 0L || exoPlayer.isCurrentMediaItemSeekable ||
+                        com.nuvio.app.livetv.player.LiveTvReconnect.isLive(latestSourceUrlForSeek.value)
 
                 override fun seekBy(offsetMs: Long) {
                     exoPlayer.seekTo((exoPlayer.currentPosition + offsetMs).coerceAtLeast(0L))

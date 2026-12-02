@@ -30,7 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.app.features.livetv.KkChannelSource
+import com.nuvio.app.features.livetv.KkPlayableSource
 import com.nuvio.app.features.livetv.KkLiveChannels
 import com.nuvio.app.features.livetv.KkSourcePins
 import com.nuvio.app.features.streams.LiveProbeState
@@ -61,7 +61,7 @@ internal fun LiveTvSourcePicker(
     onDismiss: () -> Unit,
     onPicked: () -> Unit,
 ) {
-    var sources by remember(slug) { mutableStateOf<List<KkChannelSource>?>(null) }
+    var sources by remember(slug) { mutableStateOf<List<KkPlayableSource>?>(null) }
     val checks = remember(slug) { mutableStateMapOf<String, SourceCheck>() }
     var pinned by remember(slug) { mutableStateOf(KkSourcePins.get(slug)) }
     LaunchedEffect(slug) {
@@ -102,7 +102,7 @@ internal fun LiveTvSourcePicker(
                     }
                     // Working links first, sharpest picture first.
                     val ordered = list.sortedWith(
-                        compareBy<KkChannelSource> {
+                        compareBy<KkPlayableSource> {
                             when (checks[it.url]?.state) {
                                 LiveProbeState.Verified -> 0
                                 null, LiveProbeState.Unclear -> 1

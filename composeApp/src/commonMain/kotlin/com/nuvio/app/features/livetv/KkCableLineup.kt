@@ -413,13 +413,13 @@ object KkCableLineup {
      * add-ons' links for the same channel.
      */
     /** Every link for a lineup channel: its iptv-org links and each add-on's links. */
-    suspend fun sources(slug: String): List<KkChannelSource> {
+    suspend fun sources(slug: String): List<KkPlayableSource> {
         val channel = bySlug(slug) ?: return emptyList()
-        val iptv = iptvLinks()[slug].orEmpty().map { KkChannelSource(it.url, it.headers, "iptv-org", (it.name + " " + it.flags).trim()) }
+        val iptv = iptvLinks()[slug].orEmpty().map { KkPlayableSource(it.url, it.headers, "iptv-org", (it.name + " " + it.flags).trim()) }
         // The add-ons get 8 seconds to answer, so a slow one can't hold up the channel.
         val addonLinks = kotlinx.coroutines.withTimeoutOrNull(8_000) { KkLiveChannels.addonLinksMatching { match(it) == channel } }.orEmpty()
         val addons = addonLinks.map { (stream, url) ->
-            KkChannelSource(
+            KkPlayableSource(
                 url,
                 com.nuvio.app.features.player.sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
                 stream.addonName,

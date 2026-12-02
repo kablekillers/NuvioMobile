@@ -3,6 +3,7 @@ package com.nuvio.app.features.addons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -533,7 +534,28 @@ private fun InstalledAddonCard(
             )
             manifest?.let {
                 NuvioInfoBadge(text = stringResource(Res.string.addons_badge_resources, it.resources.size))
-                NuvioInfoBadge(text = stringResource(Res.string.addons_badge_catalogs, it.catalogs.size))
+                // Tap to copy the catalog list (type | id | name | extras) — handy for troubleshooting.
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                var copied by remember(addon.manifestUrl) { mutableStateOf(false) }
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).clickable {
+                        val summary = buildString {
+                            appendLine("${it.name} ${it.version} — ${it.catalogs.size} catalogs")
+                            it.resources.forEach { r -> appendLine("resource ${r.name}: ${r.types.joinToString(",")} ${r.idPrefixes.joinToString(",")}") }
+                            it.catalogs.forEach { c ->
+                                val extras = c.extra.joinToString(", ") { e ->
+                                    e.name + (if (e.isRequired) "*" else "") +
+                                        (if (e.options.isNotEmpty()) "[" + e.options.take(40).joinToString("/") + (if (e.options.size > 40) "/…" else "") + "]" else "")
+                                }
+                                appendLine("${c.type} | ${c.id} | ${c.name} | $extras")
+                            }
+                        }
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(summary))
+                        copied = true
+                    },
+                ) {
+                    NuvioInfoBadge(text = if (copied) "Catalog list copied" else stringResource(Res.string.addons_badge_catalogs, it.catalogs.size))
+                }
                 if (it.behaviorHints.configurable) {
                     NuvioInfoBadge(text = stringResource(Res.string.addons_badge_configurable))
                 }

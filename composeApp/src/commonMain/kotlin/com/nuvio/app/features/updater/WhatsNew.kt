@@ -48,6 +48,9 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.12" to listOf(
+            "Fixed: skipping forward or back on certain movies no longer sends them back to the beginning.",
+        ),
         "0.9.11" to listOf(
             "Sports Hub tests links ahead of time: links that play get a ⚡ Working tag, and the best six sit at the top of game pages and channel cards.",
             "Tidier link lists: each channel is one card with every add-on's links inside, and an add-on's many game feeds are combined into one card.",

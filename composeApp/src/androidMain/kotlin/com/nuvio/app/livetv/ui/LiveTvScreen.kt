@@ -114,6 +114,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     var pickGroupFor by remember { mutableStateOf<LiveChannel?>(null) }
     var copyGroupFor by remember { mutableStateOf<LiveChannel?>(null) }
     var guideFor by remember { mutableStateOf<LiveChannel?>(null) }
+    var sourcesFor by remember { mutableStateOf<LiveChannel?>(null) }
     var logoFor by remember { mutableStateOf<LiveChannel?>(null) }
     var newGroup by remember { mutableStateOf<String?>(null) }
     var askNewGroup by remember { mutableStateOf(false) }
@@ -615,6 +616,7 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             } else null,
             onGuide = { guideFor = c },
             onLogo = { logoFor = c },
+            onSources = kkSlugOf(c.url)?.let { { sourcesFor = c } },
             onDismiss = { actionChannel = null },
         )
     }
@@ -642,6 +644,20 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
             onPick = { id -> vm.copyToGroup(id, c.key); copyGroupFor = null },
             onDismiss = { copyGroupFor = null },
         )
+    }
+    sourcesFor?.let { c ->
+        kkSlugOf(c.url)?.let { slug ->
+            LiveTvSourcePicker(
+                channelName = c.name,
+                slug = slug,
+                onDismiss = { sourcesFor = null },
+                onPicked = {
+                    sourcesFor = null
+                    vm.recordWatched(c.key)
+                    playLive(onPlay, c.toRequest(programs[c.key], now))
+                },
+            )
+        }
     }
     guideFor?.let { c ->
         val sources by vm.epgChannels.collectAsStateWithLifecycle()

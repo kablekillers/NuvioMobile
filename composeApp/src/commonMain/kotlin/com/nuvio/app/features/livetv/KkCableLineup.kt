@@ -416,8 +416,8 @@ object KkCableLineup {
     suspend fun sources(slug: String): List<KkPlayableSource> {
         val channel = bySlug(slug) ?: return emptyList()
         val iptv = iptvLinks()[slug].orEmpty().map { KkPlayableSource(it.url, it.headers, "iptv-org", (it.name + " " + it.flags).trim()) }
-        // The add-ons get 8 seconds to answer, so a slow one can't hold up the channel.
-        val addonLinks = kotlinx.coroutines.withTimeoutOrNull(8_000) { KkLiveChannels.addonLinksMatching { match(it) == channel } }.orEmpty()
+        // The add-ons get 12 seconds to answer, so a slow one can't hold up the channel.
+        val addonLinks = kotlinx.coroutines.withTimeoutOrNull(12_000) { KkLiveChannels.addonLinksMatching(channel.name) { match(it) == channel } }.orEmpty()
         val addons = addonLinks.map { (stream, url) ->
             KkPlayableSource(
                 url,

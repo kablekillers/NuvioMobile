@@ -21,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -308,10 +309,14 @@ object KkLiveChannels {
     }
 
     /** Every playable add-on link for [channel], best first (premium order, then what worked before). */
-    private suspend fun streamsFor(channel: KkLiveChannel): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> {
+    private suspend fun streamsFor(channel: KkLiveChannel, limit: Int = 6): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> {
         val addons = readyAddons()
         val streams = coroutineScope {
-            channel.sources.distinctBy { it.type to it.id }.take(6).map { source ->
+            // Spread across add-ons: each add-on's first links before anyone's extras.
+            val picked = channel.sources.distinctBy { it.type to it.id }
+                .withIndex().sortedBy { (i, s) -> channel.sources.take(i).count { it.addonName == s.addonName } }
+                .map { it.value }.take(limit)
+            picked.map { source ->
                 async {
                     runCatching {
                         SportsMultiviewStreamResolver.directStreams(
@@ -352,12 +357,73 @@ object KkLiveChannels {
     }
 
     /** Add-on links for the first add-on channel whose name passes [test]. */
-    suspend fun addonLinksMatching(test: (String) -> Boolean): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> =
+    suspend fun addonLinksMatching(
+        searchName: String? = null,
+        test: (String) -> Boolean,
+    ): List<Pair<com.nuvio.app.features.streams.StreamItem, String>> =
         withContext(Dispatchers.Default) {
-            val list = cachedOrSaved()?.takeIf { it.isNotEmpty() } ?: channels()
-            val channel = list.firstOrNull { test(it.name) } ?: return@withContext emptyList()
-            streamsFor(channel)
+            val list = currentList()
+            // Every add-on entry for this channel ("ABC", "US: ABC HD", "ABC (WABC) New York"…), not just the first.
+            val swept = list.filter { test(it.name) }.flatMap { it.sources }
+            // Plus a live search of add-on channel lists that can search (PenguPlay's thousands of
+            // channels), so a channel missing from the swept lists is still found.
+            val searched = if (searchName != null) searchSources(searchName, test) else emptyList()
+            val merged = (swept + searched).distinctBy { Triple(it.addonName, it.type, it.id) }
+            if (merged.isEmpty()) return@withContext emptyList()
+            streamsFor(KkLiveChannel(slug = "", name = searchName ?: merged.first().name, group = "", sources = merged), limit = 12)
         }
+
+    /** The swept add-on channel list: fresh when the add-ons changed (refreshed in the background meanwhile). */
+    private suspend fun currentList(): List<KkLiveChannel> {
+        val key = addonsKey(AddonRepository.uiState.value.addons)
+        val fresh = lock.withLock { cache?.takeIf { it.first == key && now() - it.second < TTL_MILLIS }?.third }
+        if (fresh != null) return fresh
+        val stale = cachedOrSaved().orEmpty()
+        if (stale.isEmpty()) return withTimeoutOrNull(20_000) { channels() }.orEmpty()
+        if (!refreshing) {
+            refreshing = true
+            refreshScope.launch { try { runCatching { channels(force = true) } } finally { refreshing = false } }
+        }
+        return stale
+    }
+
+    private var refreshing = false
+    private val refreshScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+
+    /** Asks each add-on's searchable live channel list for [name]; keeps results that are this channel. */
+    private suspend fun searchSources(name: String, test: (String) -> Boolean): List<KkChannelSource> = coroutineScope {
+        AddonRepository.uiState.value.addons.filter { it.isActive }.flatMap { addon ->
+            val manifest = addon.manifest ?: return@flatMap emptyList()
+            manifest.catalogs.filter { catalog ->
+                catalog.type.lowercase() in liveTypes &&
+                    catalog.extra.any { it.name == "search" } &&
+                    catalog.extra.none { it.isRequired && it.name !in setOf("search", "skip") } &&
+                    manifest.resources.any { it.name == "stream" && (it.types.isEmpty() || catalog.type in it.types) }
+            }.take(2).map { catalog ->
+                async {
+                    val page = requests.withPermit {
+                        withTimeoutOrNull(6_000) {
+                            runCatching {
+                                fetchCatalogPage(
+                                    manifestUrl = manifest.transportUrl,
+                                    type = catalog.type,
+                                    catalogId = catalog.id,
+                                    search = name,
+                                    skip = if (catalog.extra.any { it.name == "skip" && it.isRequired }) 0 else null,
+                                    includeInitialSkip = catalog.extra.any { it.name == "skip" && it.isRequired },
+                                )
+                            }.getOrElse { if (it is CancellationException) throw it; null }
+                        }
+                    } ?: return@async emptyList()
+                    page.items
+                        .filter { manifest.supportsResource("stream", it.type, it.id) }
+                        .filter { !SportsChannelMatcher.isForeignOrLoop(it.name) && test(it.name) }
+                        .take(8)
+                        .map { KkChannelSource(addon.displayTitle, it.type, it.id, it.name) }
+                }
+            }
+        }.awaitAll().flatten()
+    }
 
     /** Gets the add-on channel list ready in the background, so a back-up link is found fast. */
     suspend fun warmUp() {

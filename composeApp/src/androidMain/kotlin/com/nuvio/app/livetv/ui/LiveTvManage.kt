@@ -98,6 +98,7 @@ internal fun ChannelActionsDialog(
     onRemoveFromGroup: (() -> Unit)? = null,
     onGuide: (() -> Unit)? = null,
     onLogo: (() -> Unit)? = null,
+    onSources: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     var renaming by remember { mutableStateOf(false) }
@@ -128,6 +129,7 @@ internal fun ChannelActionsDialog(
         title = { Text(channel.name, maxLines = 1) },
         text = {
             Column {
+                if (onSources != null) ActionRow("Sources (pick a sharper link)…") { onSources(); onDismiss() }
                 ActionRow(if (favorite) stringResource(Res.string.live_tv_ui_remove_from_favorites) else stringResource(Res.string.live_tv_ui_add_to_favorites)) { onFavorite(); onDismiss() }
                 if (onRecord != null) ActionRow(stringResource(Res.string.live_tv_ui_record_u2026)) { onRecord(); onDismiss() }
                 if (onMove != null) {

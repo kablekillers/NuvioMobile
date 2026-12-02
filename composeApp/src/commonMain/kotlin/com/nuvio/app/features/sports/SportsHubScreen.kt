@@ -591,7 +591,7 @@ internal fun SportsHubScreen(
                                     // One card per channel (RedZone, NFL Network) with every add-on's links inside.
                                     val grouped = nflChannels!!.groupBy { SportsAddonDiscovery.nflChannelLabel(it.item.name) ?: it.item.name }
                                     itemsIndexed(grouped.entries.toList(), key = { _, e -> "nflch_" + e.key }) { index, entry ->
-                                        EnterAnimated(index) { GroupedSources(entry.key, entry.value, onOpenStream, addToMultiview) }
+                                        EnterAnimated(index) { GroupedSources(entry.key, entry.value, onOpenStream, addToMultiview, testLimit = 18) }
                                     }
                                 }
                             }
@@ -1333,6 +1333,8 @@ private fun SportsGameDetail(
         progress = null
         // Then check the links that name both teams; the ones that really play move to the top.
         SportsLinkVerifier.verify(sources.orEmpty(), addons)
+        // Then the channel links (no team names in them), in the order shown.
+        SportsLinkVerifier.verifyChannels(sources.orEmpty().filter { it.score < 50 }, addons, max = 18)
     }
     val shownSources = sources?.let { SportsLinkVerifier.ordered(it) }
     LaunchedEffect(event.id, event.status, owner) {
@@ -1400,7 +1402,22 @@ private fun SportsGameDetail(
                         items(clips) { source -> SourceCard(source, onOpenStream) }
                     }
                 }
-                else -> items(groupSources(shownSources.orEmpty()), key = { it.key }) { group ->
+                else -> {
+                    // The best six links that tested as playing, above everything else.
+                    val topWorking = shownSources.orEmpty().filter { SportsLinkVerifier.isWorking(it) }.take(6)
+                    if (topWorking.isNotEmpty()) {
+                        item(key = "top_working_title") {
+                            Text("⚡ TOP WORKING", color = Color(0xFF4ADE80), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        items(topWorking, key = { "top_" + it.addonName + it.item.id }) { source ->
+                            Column {
+                                SourceCard(source, onOpenStream)
+                                AddToMultiviewButton { onAddToMultiview(source) }
+                            }
+                        }
+                        item(key = "all_links_title") { Text("ALL LINKS", color = HubMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    items(groupSources(shownSources.orEmpty()), key = { it.key }) { group ->
                     Column {
                         if (group.members.size == 1) {
                             SourceCard(group.lead, onOpenStream)
@@ -1409,6 +1426,7 @@ private fun SportsGameDetail(
                         }
                         AddToMultiviewButton { onAddToMultiview(group.lead) }
                     }
+                }
                 }
             }
             if (searching && !sources.isNullOrEmpty() && progress == null) {
@@ -1645,17 +1663,10 @@ private fun GroupedSources(
     sources: List<SportsCatalogMatch>,
     onOpenStream: (MetaPreview) -> Unit,
     onAddToMultiview: (SportsCatalogMatch) -> Unit,
+    testLimit: Int = 8,
 ) {
     @Suppress("NAME_SHADOWING")
     val sources = remember(sources) { rememberedFirst(sources) }
-    if (sources.size == 1) {
-        Column {
-            SourceCard(sources.first(), onOpenStream)
-            AddToMultiviewButton { onAddToMultiview(sources.first()) }
-        }
-        return
-    }
-    var expanded by rememberSaveable(title) { mutableStateOf(false) }
     // Pre-test the links (best quality first, stop at the first that plays, kept 30 s);
     // the ones that play are marked ⚡ Working and the best six sit at the top.
     var checking by remember(sources) { mutableStateOf(true) }
@@ -1665,10 +1676,19 @@ private fun GroupedSources(
             SportsLinkVerifier.verifyChannels(
                 sources,
                 com.nuvio.app.features.addons.AddonRepository.uiState.value.addons.filter { it.isActive },
+                max = testLimit,
             )
         }
         checking = false
     }
+    if (sources.size == 1) {
+        Column {
+            SourceCard(sources.first(), onOpenStream)
+            AddToMultiviewButton { onAddToMultiview(sources.first()) }
+        }
+        return
+    }
+    var expanded by rememberSaveable(title) { mutableStateOf(false) }
     val working = sources.filter { SportsLinkVerifier.isWorking(it) }
     val top = working.take(6)
     val rest = sources.filterNot { it in top }

@@ -328,7 +328,9 @@ internal object SportsAddonDiscovery {
         withContext(Dispatchers.Default) {
             val requests: List<Deferred<List<SportsCatalogMatch>>> = addons.filter { it.isActive }.flatMap { addon ->
                 val manifest = addon.manifest ?: return@flatMap emptyList()
-                manifest.catalogs.filter { catalog ->
+                // PenguPlay: search its channel list instead of reading its first ten groups.
+                (if (SportsAddonCatalogs.isPenguPlay(manifest)) manifest.catalogs.filter { SportsAddonCatalogs.prefersSearch(it) }
+                else manifest.catalogs).filter { catalog ->
                     catalog.type in setOf("tv", "sport", "sports", "channel", "livetv", "live-tv", "live_tv") &&
                         !Regex("replays?|highlights?|recaps?", RegexOption.IGNORE_CASE)
                             .containsMatchIn("${catalog.id} ${catalog.name}") &&
@@ -343,7 +345,7 @@ internal object SportsAddonDiscovery {
                             if (required.any { it.name !in setOf("search", "genre", "skip") }) return@async emptyList()
                             val genres = SportsAddonCatalogs.genreValues(catalog, SportsLeague.NFL)
                             if (genres.isEmpty()) return@async emptyList()
-                            val queries: List<String?> = if (required.any { it.name == "search" }) {
+                            val queries: List<String?> = if (required.any { it.name == "search" } || SportsAddonCatalogs.prefersSearch(catalog)) {
                                 listOf("NFL", "NFL Network", "NFL RedZone", "RedZone", "Football")
                             } else listOf(null)
                             val pages = genres.flatMap { genreValue -> queries.map { genreValue to it } }.mapNotNull { (genreValue, query) ->
@@ -379,10 +381,11 @@ internal object SportsAddonDiscovery {
             SportsAddonPriority.sorted(requests.awaitAll().flatten()) { it.addonName }
                 .distinctBy { Triple(it.addonName, it.item.type, it.item.id) }
                 .sortedWith(compareBy({ if (nflChannelLabel(it.item.name) == "NFL RedZone") 0 else 1 }, { it.addonName }))
-                .take(20)
+                .filterNot { isForeignFeed(it.item.name) }
+                .take(80)
         }
 
-    private fun nflChannelLabel(title: String): String? {
+    internal fun nflChannelLabel(title: String): String? {
         if (Regex("replay|highlight|recap|condensed", RegexOption.IGNORE_CASE).containsMatchIn(title)) return null
         val normalized = title.lowercase().replace(Regex("[^a-z0-9]"), "")
         return when {

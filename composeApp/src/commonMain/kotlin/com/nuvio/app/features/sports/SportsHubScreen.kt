@@ -587,12 +587,11 @@ internal fun SportsHubScreen(
                                 nflChannels!!.isEmpty() -> item {
                                     HubMessage("No NFL RedZone or NFL Network channel was found in the enabled add-ons.")
                                 }
-                                else -> itemsIndexed(nflChannels!!) { index, channel ->
-                                    EnterAnimated(index) {
-                                        Column {
-                                            SourceCard(channel, onOpenStream)
-                                            AddToMultiviewButton { addToMultiview(channel) }
-                                        }
+                                else -> {
+                                    // One card per channel (RedZone, NFL Network) with every add-on's links inside.
+                                    val grouped = nflChannels!!.groupBy { SportsAddonDiscovery.nflChannelLabel(it.item.name) ?: it.item.name }
+                                    itemsIndexed(grouped.entries.toList(), key = { _, e -> "nflch_" + e.key }) { index, entry ->
+                                        EnterAnimated(index) { GroupedSources(entry.key, entry.value, onOpenStream, addToMultiview) }
                                     }
                                 }
                             }
@@ -1253,7 +1252,7 @@ private fun channelKey(name: String): String {
 }
 
 private fun channelKeyPlain(name: String): String =
-    name.replace(regionalFlag, " ").lowercase().replace(feedNoise, " ").replace(Regex("""\s+"""), " ").trim()
+    name.replace(Regex("""\[[^\]]*\]|\([^)]*\)"""), " ").replace(regionalFlag, " ").lowercase().replace(feedNoise, " ").replace(Regex("""\s+"""), "")
 
 /** One card on the game page: a link, or several links from one add-on combined. */
 internal data class SourceGroup(val key: String, val members: List<SportsCatalogMatch>) {
@@ -1267,8 +1266,9 @@ internal data class SourceGroup(val key: String, val members: List<SportsCatalog
 internal fun groupSources(list: List<SportsCatalogMatch>): List<SourceGroup> {
     val groups = LinkedHashMap<String, MutableList<SportsCatalogMatch>>()
     list.forEach { source ->
-        val kind = if (source.score >= 50) "game" else "ch:" + channelKey(source.item.name)
-        groups.getOrPut(source.addonName + "|" + kind) { mutableListOf() } += source
+        // Game feeds stay per add-on; a channel is one card across all add-ons.
+        val key = if (source.score >= 50) source.addonName + "|game" else "ch|" + channelKey(source.item.name)
+        groups.getOrPut(key) { mutableListOf() } += source
     }
     return groups.map { (key, members) -> SourceGroup(key, members) }
 }
@@ -1496,7 +1496,8 @@ private fun SourceGroupCard(
         SourceCard(
             lead,
             onOpenStream,
-            subtitle = lead.addonName + " · " + group.members.size + (if (isGame) " game feeds combined" else " versions combined"),
+            subtitle = if (isGame) lead.addonName + " · " + group.members.size + " game feeds combined"
+                else group.members.size.toString() + " links · " + group.members.map { it.addonName }.distinct().joinToString(),
         )
         Text(
             if (open) "Hide other links ▴" else "Show all ${group.members.size} links ▾",

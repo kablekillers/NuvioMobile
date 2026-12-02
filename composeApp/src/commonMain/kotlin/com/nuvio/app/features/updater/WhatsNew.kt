@@ -48,6 +48,13 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.11" to listOf(
+            "Sports Hub tests links ahead of time: links that play get a ⚡ Working tag, and the best six sit at the top of game pages and channel cards.",
+            "Tidier link lists: each channel is one card with every add-on's links inside, and an add-on's many game feeds are combined into one card.",
+            "PenguPlay's live sports and channels now show up, without empty slots or wrong games.",
+            "Live TV: long-press a channel and choose Sources to see every link with its real quality and pick a sharper one. The app also picks the sharpest working link on its own now.",
+            "Live TV channels that drop switch to the next best link by themselves.",
+        ),
         "0.9.10" to listOf(
             "Sports Hub searches PenguPlay and CNCVerse Bridge again.",
             "Game pages show how the search is going (\"Searching your add-ons · 3 of 8\"), and one slow add-on can no longer hold the page up.",

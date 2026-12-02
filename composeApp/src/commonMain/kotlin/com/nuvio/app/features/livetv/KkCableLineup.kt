@@ -412,27 +412,26 @@ object KkCableLineup {
      * A working link for a lineup channel: its iptv-org links first (quick check each), then the
      * add-ons' links for the same channel.
      */
-    suspend fun resolve(slug: String): KkResolvedStream? {
-        val channel = bySlug(slug) ?: return null
-        val iptv = iptvLinks()[slug].orEmpty()
-        if (iptv.isNotEmpty()) {
-            // Tested six at a time, best quality first; the first that really plays wins.
-            val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(
-                iptv.map { it.url to it.headers },
-                iptv.map { it.name + " " + it.flags },
+    /** Every link for a lineup channel: its iptv-org links and each add-on's links. */
+    suspend fun sources(slug: String): List<KkChannelSource> {
+        val channel = bySlug(slug) ?: return emptyList()
+        val iptv = iptvLinks()[slug].orEmpty().map { KkChannelSource(it.url, it.headers, "iptv-org", (it.name + " " + it.flags).trim()) }
+        // The add-ons get 8 seconds to answer, so a slow one can't hold up the channel.
+        val addonLinks = kotlinx.coroutines.withTimeoutOrNull(8_000) { KkLiveChannels.addonLinksMatching { match(it) == channel } }.orEmpty()
+        val addons = addonLinks.map { (stream, url) ->
+            KkChannelSource(
+                url,
+                com.nuvio.app.features.player.sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
+                stream.addonName,
+                listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").trim(),
             )
-            if (pick != null) iptv[pick].let { return KkResolvedStream(it.url, it.headers, "iptv-org") }
         }
-        // Then the add-ons' links for the same channel, tested the same way (⚡ / best quality first).
-        val addonLinks = KkLiveChannels.addonLinksMatching { match(it) == channel }
-        if (addonLinks.isEmpty()) return null
-        val resolved = addonLinks.map { (stream, url) ->
-            KkResolvedStream(url, com.nuvio.app.features.player.sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName)
-        }
-        val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(
-            resolved.map { it.url to it.headers },
-            addonLinks.map { (stream, _) -> listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ") },
-        )
-        return resolved.getOrNull(pick ?: 0) ?: resolved.first()
+        return (iptv + addons).distinctBy { it.url }
     }
+
+    /**
+     * A working link for a lineup channel: the source the viewer picked for it, if any; otherwise
+     * iptv-org and add-on links together, best quality first, six at a time, the sharpest that plays.
+     */
+    suspend fun resolve(slug: String): KkResolvedStream? = KkLiveChannels.pickFrom(slug, sources(slug))
 }

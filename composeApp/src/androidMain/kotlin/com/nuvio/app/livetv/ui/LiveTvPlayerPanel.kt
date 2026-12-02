@@ -62,6 +62,7 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
     var recentOnly by remember { mutableStateOf(false) }
+    var sourcesOpen by remember { mutableStateOf(false) }
     val settings by live.prefs.settings.collectAsStateWithLifecycle(initialValue = com.nuvio.app.livetv.model.LiveTvSettings())
     val now = System.currentTimeMillis()
     val channels = remember(all, user, query, favoritesOnly, recentOnly) {
@@ -108,6 +109,16 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
                 Column(Modifier.fillMaxSize().then(if (wide) Modifier.statusBarsPadding() else Modifier).navigationBarsPadding()) {
                     Row(Modifier.padding(16.dp, 14.dp, 16.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.live_tv_section_channels), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        // Every link for the channel that's playing, to switch to a sharper one.
+                        val playingChannel = all.firstOrNull { it.key == currentKey }
+                        if (playingChannel != null && kkSlugOf(playingChannel.url) != null) {
+                            Text(
+                                "Sources",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFE3B341),
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { sourcesOpen = true }.padding(8.dp),
+                            )
+                        }
                         Text(
                             if (recentOnly) stringResource(Res.string.live_tv_ui_u25cf_recent) else stringResource(Res.string.live_tv_ui_u25cb_recent),
                             style = MaterialTheme.typography.labelLarge,
@@ -171,6 +182,24 @@ fun LiveTvPlayerChannelsPanel(currentKey: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
+        if (sourcesOpen) {
+            val c = all.firstOrNull { it.key == currentKey }
+            val slug = kkSlugOf(c?.url)
+            if (c != null && slug != null) {
+                LiveTvSourcePicker(
+                    channelName = c.name,
+                    slug = slug,
+                    onDismiss = { sourcesOpen = false },
+                    onPicked = {
+                        sourcesOpen = false
+                        // Reopen the channel so the chosen source plays now.
+                        com.nuvio.app.livetv.player.LiveTvReconnect.arm(c.url, c.key)
+                        LiveTvHost.openChannel?.invoke(liveTvRequest(c, programs[c.key], System.currentTimeMillis()))
+                        onDismiss()
+                    },
+                )
+            } else sourcesOpen = false
         }
     }
 }

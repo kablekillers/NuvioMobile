@@ -82,6 +82,8 @@ internal object LiveLinkChecker {
         results[key] = LinkHealth.Dead to now()
     }
 
+    fun isRecentlyFailed(url: String, headers: Map<String, String>): Boolean = recentlyFailed(keyOf(url, headers))
+
     private fun recentlyFailed(key: String): Boolean =
         synchronized(failed) { failed[key]?.let { now() - it < FAILED_TTL_MILLIS } ?: false }
 
@@ -182,6 +184,7 @@ internal object LiveLinkChecker {
         candidates: List<Pair<String, Map<String, String>>>,
         labels: List<String> = emptyList(),
         requireVerified: Boolean = false,
+        pickSharpest: Boolean = false,
     ): Int? {
         if (candidates.isEmpty()) return null
         // ⚡-marked links first, then the sharpest picture; links that just dropped are skipped.
@@ -189,7 +192,9 @@ internal object LiveLinkChecker {
             .filterNot { recentlyFailed(keyOf(candidates[it].first, candidates[it].second)) }
             .sortedByDescending {
                 val label = labels.getOrNull(it).orEmpty()
-                (if (addonMarkedBest(label)) 100_000 else 0) + advertisedHeight(label)
+                val h = advertisedHeight(label)
+                // A link that doesn't say its quality is tried after HD links but before SD ones.
+                (if (addonMarkedBest(label)) 100_000 else 0) + (if (h == 0) 600 else h)
             }
         if (order.isEmpty()) return if (requireVerified) null else 0
         var fallback: Int? = null
@@ -213,7 +218,15 @@ internal object LiveLinkChecker {
                     }
                 }.awaitAll()
             }
-            probes.firstOrNull { it.second == LiveProbeState.Verified }?.let { return it.first }
+            val verified = probes.filter { it.second == LiveProbeState.Verified }
+            if (verified.isNotEmpty()) {
+                if (!pickSharpest) return verified.first().first
+                // Of the links in this batch that play, the sharpest measured picture.
+                return verified.maxBy { (index, _) ->
+                    val (url, headers) = candidates[index]
+                    measured[keyOf(url, headers)]?.takeIf { it > 0 } ?: advertisedHeight(labels.getOrNull(index).orEmpty())
+                }.first
+            }
             if (fallback == null) fallback = probes.firstOrNull { it.second == LiveProbeState.Unclear }?.first
         }
         if (requireVerified) return null

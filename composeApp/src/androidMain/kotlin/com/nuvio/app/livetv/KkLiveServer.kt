@@ -23,6 +23,14 @@ object KkLiveServer {
 
     fun start(context: Context) {
         com.nuvio.app.livetv.player.LiveTvReconnect.onDrop = ::linkDropped
+        // Sources picked per channel in the Live TV source list, kept on this device.
+        runCatching {
+            val prefs = context.applicationContext.getSharedPreferences("kk_live_source_pins", Context.MODE_PRIVATE)
+            com.nuvio.app.features.livetv.KkSourcePins.load(prefs.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap())
+            com.nuvio.app.features.livetv.KkSourcePins.save = { map ->
+                prefs.edit().clear().apply { map.forEach { (k, v) -> putString(k, v) } }.apply()
+            }
+        }
         if (server != null) return
         val app = context.applicationContext
         val file = File(app.filesDir, "livetv/kk_channels.json")

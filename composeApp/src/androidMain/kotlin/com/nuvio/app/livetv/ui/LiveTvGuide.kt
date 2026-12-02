@@ -96,6 +96,7 @@ fun LiveTvGuideGrid(
     onRecord: (LiveChannel, EpgProgram, Boolean) -> Unit = { _, _, _ -> },
     onRecordSeries: (LiveChannel, EpgProgram) -> Unit = { _, _ -> },
 ) {
+    var sourcesFor by remember { mutableStateOf<LiveChannel?>(null) }
     val past = pastHours.coerceAtLeast(1)
     val spanHours = past + FUTURE_HOURS
     val hourWidth = if (tablet) 300.dp else 230.dp
@@ -173,10 +174,23 @@ fun LiveTvGuideGrid(
                     showName = showName,
                     scroll = scroll,
                     onPlay = { onPlay(channel) },
+                    onSources = kkSlugOf(channel.url)?.let { { sourcesFor = channel } },
                     onProgram = { selected = channel to it },
                     canReplay = channel.catchup != null,
                 )
             }
+        }
+    }
+
+    sourcesFor?.let { channel ->
+        val slug = kkSlugOf(channel.url)
+        if (slug != null) {
+            LiveTvSourcePicker(
+                channelName = channel.name,
+                slug = slug,
+                onDismiss = { sourcesFor = null },
+                onPicked = { sourcesFor = null; onPlay(channel) },
+            )
         }
     }
 
@@ -226,6 +240,9 @@ fun LiveTvGuideGrid(
                         }
                     }
                     if (replay) TextButton(onClick = { selected = null; onCatchup(channel, program) }) { Text(stringResource(Res.string.live_tv_ui_from_the_start)) }
+                    if (kkSlugOf(channel.url) != null) {
+                        TextButton(onClick = { selected = null; sourcesFor = channel }) { Text("Sources") }
+                    }
                     TextButton(onClick = { selected = null; onPlay(channel) }) { Text(if (aired) stringResource(Res.string.live_tv_ui_watch_channel) else stringResource(Res.string.live_tv_ui_watch_live)) }
                 }
             },
@@ -249,6 +266,7 @@ private fun GuideRow(
     showName: Boolean,
     scroll: androidx.compose.foundation.ScrollState,
     onPlay: () -> Unit,
+    onSources: (() -> Unit)? = null,
     onProgram: (EpgProgram) -> Unit,
     canReplay: Boolean,
 ) {
@@ -256,7 +274,10 @@ private fun GuideRow(
     val density = LocalDensity.current
     Row(Modifier.fillMaxWidth().height(rowHeight)) {
         Row(
-            Modifier.width(labelWidth).fillMaxHeight().clickable(onClick = onPlay).padding(horizontal = 6.dp, vertical = 4.dp),
+            // Tap plays the channel; long-press lists every source for it.
+            Modifier.width(labelWidth).fillMaxHeight()
+                .combinedClickable(onClick = onPlay, onLongClick = onSources)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(

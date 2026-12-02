@@ -47,6 +47,25 @@ data class KkLiveChannel(
 /** A playable link for a channel. */
 data class KkResolvedStream(val url: String, val headers: Map<String, String>, val addonName: String)
 
+/** One link for a Live TV channel, for the source list. */
+data class KkChannelSource(val url: String, val headers: Map<String, String>, val origin: String, val label: String)
+
+/** The source a viewer chose for a channel (kept on this device). */
+object KkSourcePins {
+    private val pins = mutableMapOf<String, String>()
+    var save: ((Map<String, String>) -> Unit)? = null
+
+    fun load(saved: Map<String, String>) = synchronized(pins) { pins.clear(); pins.putAll(saved) }
+    fun get(slug: String): String? = synchronized(pins) { pins[slug] }
+    fun set(slug: String, url: String?) {
+        val copy = synchronized(pins) {
+            if (url == null) pins.remove(slug) else pins[slug] = url
+            pins.toMap()
+        }
+        runCatching { save?.invoke(copy) }
+    }
+}
+
 /**
  * Kable Killers Live TV channels: every US / USA channel in the installed add-ons' live TV lists,
  * merged across add-ons. The Live TV page reads them as a playlist served on this phone
@@ -367,19 +386,42 @@ object KkLiveChannels {
      * A working link for the channel: asks the add-ons that carry it (best first) and tries
      * the links in add-on order, skipping ones that are clearly dead.
      */
+    /** Every link for a channel (lineup or add-on channel), for the source list. */
+    suspend fun sources(slug: String): List<KkChannelSource> = withContext(Dispatchers.Default) {
+        if (slug.startsWith("cable-")) return@withContext KkCableLineup.sources(slug)
+        val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug } ?: return@withContext emptyList()
+        streamsFor(channel).map { (stream, url) ->
+            KkChannelSource(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName,
+                listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").trim())
+        }.distinctBy { it.url }
+    }
+
+    /** The viewer's pinned source if it's still there, else the sharpest working link. */
+    suspend fun pickFrom(slug: String, sources: List<KkChannelSource>): KkResolvedStream? {
+        if (sources.isEmpty()) return null
+        KkSourcePins.get(slug)?.let { pinned ->
+            sources.firstOrNull { it.url == pinned }
+                ?.takeUnless { com.nuvio.app.features.streams.LiveLinkChecker.isRecentlyFailed(it.url, it.headers) }
+                ?.let { return KkResolvedStream(it.url, it.headers, it.origin) }
+        }
+        val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(
+            sources.map { it.url to it.headers },
+            sources.map { it.label },
+            pickSharpest = true,
+        )
+        val s = sources.getOrNull(pick ?: 0) ?: sources.first()
+        return KkResolvedStream(s.url, s.headers, s.origin)
+    }
+
     suspend fun resolve(slug: String): KkResolvedStream? = withContext(Dispatchers.Default) {
         if (slug.startsWith("cable-")) return@withContext KkCableLineup.resolve(slug)
         val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug }
             ?: channels(force = true).firstOrNull { it.slug == slug }
             ?: return@withContext null
-        val found = streamsFor(channel)
-        val candidates = found.map { (stream, url) ->
-            KkResolvedStream(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName)
-        }
-        if (candidates.isEmpty()) return@withContext null
-        // Best quality first, six at a time; the first link that really plays wins.
-        val labels = found.map { (stream, _) -> listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ") }
-        val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(candidates.map { it.url to it.headers }, labels)
-        candidates.getOrNull(pick ?: 0) ?: candidates.first()
+        val found = streamsFor(channel).map { (stream, url) ->
+            KkChannelSource(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName,
+                listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").trim())
+        }.distinctBy { it.url }
+        pickFrom(slug, found)
     }
 }

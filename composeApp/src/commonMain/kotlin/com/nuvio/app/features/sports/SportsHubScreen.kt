@@ -1656,6 +1656,22 @@ private fun GroupedSources(
         return
     }
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
+    // Pre-test the links (best quality first, stop at the first that plays, kept 30 s);
+    // the ones that play are marked ⚡ Working and the best six sit at the top.
+    var checking by remember(sources) { mutableStateOf(true) }
+    LaunchedEffect(sources) {
+        checking = true
+        runCatching {
+            SportsLinkVerifier.verifyChannels(
+                sources,
+                com.nuvio.app.features.addons.AddonRepository.uiState.value.addons.filter { it.isActive },
+            )
+        }
+        checking = false
+    }
+    val working = sources.filter { SportsLinkVerifier.isWorking(it) }
+    val top = working.take(6)
+    val rest = sources.filterNot { it in top }
     val shape = RoundedCornerShape(16.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(HubCard).border(1.dp, HubCardBorder, shape),
@@ -1667,15 +1683,27 @@ private fun GroupedSources(
             Column(Modifier.weight(1f)) {
                 Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${sources.size} links · " + sources.map { it.addonName }.distinct().joinToString(),
+                    "${sources.size} links · " +
+                        (if (checking) "testing… · " else if (working.isNotEmpty()) "⚡ ${working.size} working · " else "") +
+                        sources.map { it.addonName }.distinct().joinToString(),
                     color = HubMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(if (expanded) "Hide" else "Show", color = HubAccent, fontSize = 13.sp)
+            Text(if (expanded) "Hide" else "Show all", color = HubAccent, fontSize = 13.sp)
+        }
+        if (top.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("TOP WORKING", color = Color(0xFF4ADE80), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                top.forEach { source ->
+                    SourceCard(source, onOpenStream)
+                    AddToMultiviewButton { onAddToMultiview(source) }
+                }
+            }
         }
         if (expanded) {
             Column(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                sources.forEach { source ->
+                if (top.isNotEmpty()) Text("MORE LINKS", color = HubMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+                rest.forEach { source ->
                     SourceCard(source, onOpenStream)
                     AddToMultiviewButton { onAddToMultiview(source) }
                 }

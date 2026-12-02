@@ -30,18 +30,29 @@ internal object SportsLinkVerifier {
     private fun key(match: SportsCatalogMatch) = match.addonName + "|" + match.item.type + "|" + match.item.id
 
     fun isWorking(match: SportsCatalogMatch): Boolean {
-        val entry = results[key(match)] ?: return false
-        return entry.first && now() - entry.second < TTL_MILLIS
+        // Last test result (re-tested after 30 seconds); kept on screen in between.
+        return results[key(match)]?.first == true
     }
 
     /** Working links on top; everything else keeps its order (premium add-ons first). */
     fun ordered(list: List<SportsCatalogMatch>): List<SportsCatalogMatch> =
         list.sortedBy { if (isWorking(it)) 0 else 1 }
 
-    suspend fun verify(matches: List<SportsCatalogMatch>, addons: List<ManagedAddon>) = coroutineScope {
-        matches.filter { it.score >= MIN_SCORE }
+    suspend fun verify(matches: List<SportsCatalogMatch>, addons: List<ManagedAddon>) =
+        check(matches.filter { it.score >= MIN_SCORE }, addons, MAX_LINKS)
+
+    /** Channels (no team names to filter by): tests up to [max] of the list, in order. */
+    suspend fun verifyChannels(matches: List<SportsCatalogMatch>, addons: List<ManagedAddon>, max: Int = 18) =
+        check(matches, addons, max)
+
+    /** Tested within the last 30 seconds (working or not). */
+    fun tested(match: SportsCatalogMatch): Boolean =
+        results[key(match)]?.let { now() - it.second < TTL_MILLIS } ?: false
+
+    private suspend fun check(matches: List<SportsCatalogMatch>, addons: List<ManagedAddon>, max: Int) = coroutineScope {
+        matches
             .distinctBy(::key)
-            .take(MAX_LINKS)
+            .take(max)
             .map { match ->
                 async(Dispatchers.Default) {
                     val k = key(match)

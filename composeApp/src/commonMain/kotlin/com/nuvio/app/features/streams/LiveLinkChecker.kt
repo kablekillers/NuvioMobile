@@ -33,6 +33,9 @@ internal expect suspend fun probeLiveLink(url: String, headers: Map<String, Stri
 /** Like [probeLiveLink], but says whether the stream was really seen and its best picture height. */
 internal expect suspend fun probeLiveLinkDetailed(url: String, headers: Map<String, String>): LiveProbe
 
+/** The add-on marks its best links with ⚡ (PenguPlay: "the theoretical best to use"). */
+internal fun addonMarkedBest(text: String): Boolean = '\u26A1' in text
+
 /** Picture height a link advertises in its name ("1080p", "4K", "FHD"…); 0 when it doesn't say. */
 internal fun advertisedHeight(text: String): Int {
     Regex("""\b(2160|1440|1080|720|576|540|480|360|240)[pi]?\b""", RegexOption.IGNORE_CASE).find(text)
@@ -69,6 +72,18 @@ internal object LiveLinkChecker {
     private val measured = mutableStateMapOf<String, Int>()
     private val pending = mutableMapOf<String, Deferred<LiveProbe>>()
     private val pendingLock = Mutex()
+    private const val FAILED_TTL_MILLIS = 120_000L
+    private val failed = mutableMapOf<String, Long>()
+
+    /** A link that dropped while playing: skipped for two minutes so the next best one is used. */
+    fun markFailed(url: String, headers: Map<String, String>) {
+        val key = keyOf(url, headers)
+        synchronized(failed) { failed[key] = now() }
+        results[key] = LinkHealth.Dead to now()
+    }
+
+    private fun recentlyFailed(key: String): Boolean =
+        synchronized(failed) { failed[key]?.let { now() - it < FAILED_TTL_MILLIS } ?: false }
 
     fun appliesTo(type: String?): Boolean = type?.lowercase()?.trim() in liveTypes
 
@@ -97,7 +112,8 @@ internal object LiveLinkChecker {
     /** Sort key: links that really played first, then the sharpest picture, then bitrate. */
     fun rank(stream: StreamItem): Double {
         val verified = if (health(stream) == LinkHealth.Verified) 1e12 else 0.0
-        return verified + height(stream) * 1e6 + advertisedBitrate(label(stream)) / 1e3
+        val marked = if (addonMarkedBest(label(stream))) 1e11 else 0.0
+        return verified + marked + height(stream) * 1e6 + advertisedBitrate(label(stream)) / 1e3
     }
 
     /** One shared test per link at a time, and the answer reused for 30 seconds. */
@@ -124,7 +140,9 @@ internal object LiveLinkChecker {
         val time = now()
         val queue = LinkedHashMap<String, Pair<String, Map<String, String>>>()
         var alreadyWorking = false
-        streams.sortedByDescending { height(it) * 1e6 + advertisedBitrate(label(it)) / 1e3 }.forEach { stream ->
+        streams.sortedByDescending {
+            (if (addonMarkedBest(label(it))) 1e11 else 0.0) + height(it) * 1e6 + advertisedBitrate(label(it)) / 1e3
+        }.forEach { stream ->
             val url = SportsMultiviewSourceSelection.directUrl(stream) ?: return@forEach
             val headers = headersOf(stream)
             val key = keyOf(url, headers)
@@ -166,7 +184,14 @@ internal object LiveLinkChecker {
         requireVerified: Boolean = false,
     ): Int? {
         if (candidates.isEmpty()) return null
-        val order = candidates.indices.sortedByDescending { advertisedHeight(labels.getOrNull(it).orEmpty()) }
+        // ⚡-marked links first, then the sharpest picture; links that just dropped are skipped.
+        val order = candidates.indices
+            .filterNot { recentlyFailed(keyOf(candidates[it].first, candidates[it].second)) }
+            .sortedByDescending {
+                val label = labels.getOrNull(it).orEmpty()
+                (if (addonMarkedBest(label)) 100_000 else 0) + advertisedHeight(label)
+            }
+        if (order.isEmpty()) return if (requireVerified) null else 0
         var fallback: Int? = null
         var started = 0
         for (batch in order.chunked(BATCH)) {

@@ -423,11 +423,16 @@ object KkCableLineup {
             )
             if (pick != null) iptv[pick].let { return KkResolvedStream(it.url, it.headers, "iptv-org") }
         }
-        val (stream, url) = KkLiveChannels.addonLinksMatching { match(it) == channel }.firstOrNull() ?: return null
-        return KkResolvedStream(
-            url,
-            com.nuvio.app.features.player.sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
-            stream.addonName,
+        // Then the add-ons' links for the same channel, tested the same way (⚡ / best quality first).
+        val addonLinks = KkLiveChannels.addonLinksMatching { match(it) == channel }
+        if (addonLinks.isEmpty()) return null
+        val resolved = addonLinks.map { (stream, url) ->
+            KkResolvedStream(url, com.nuvio.app.features.player.sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName)
+        }
+        val pick = com.nuvio.app.features.streams.LiveLinkChecker.firstWorking(
+            resolved.map { it.url to it.headers },
+            addonLinks.map { (stream, _) -> listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ") },
         )
+        return resolved.getOrNull(pick ?: 0) ?: resolved.first()
     }
 }

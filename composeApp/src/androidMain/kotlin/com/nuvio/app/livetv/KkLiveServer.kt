@@ -22,6 +22,7 @@ object KkLiveServer {
     private var server: Server? = null
 
     fun start(context: Context) {
+        com.nuvio.app.livetv.player.LiveTvReconnect.onDrop = ::linkDropped
         if (server != null) return
         val app = context.applicationContext
         val file = File(app.filesDir, "livetv/kk_channels.json")
@@ -84,6 +85,15 @@ object KkLiveServer {
         }
     }
 
+    /** Last link handed out per channel, so a drop can set exactly that link aside. */
+    internal val served = java.util.concurrent.ConcurrentHashMap<String, com.nuvio.app.features.livetv.KkResolvedStream>()
+
+    private fun linkDropped(channelUrl: String) {
+        val slug = channelUrl.substringAfter("/kk/ch/", "").trim('/').takeIf { it.isNotEmpty() } ?: return
+        val last = served.remove(slug) ?: return
+        com.nuvio.app.features.streams.LiveLinkChecker.markFailed(last.url, last.headers)
+    }
+
     private class Server : NanoHTTPD("127.0.0.1", KkLiveChannels.PORT) {
         override fun serve(session: IHTTPSession): Response {
             val path = session.uri.orEmpty()
@@ -109,6 +119,7 @@ object KkLiveServer {
                 path.startsWith("/kk/ch/") -> {
                     val slug = path.removePrefix("/kk/ch/").trim('/')
                     val stream = runBlocking { withTimeoutOrNull(30_000) { KkLiveChannels.resolve(slug) } }
+                    if (stream != null) KkLiveServer.served[slug] = stream
                     if (stream == null) {
                         newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "No working link for this channel right now")
                     } else {

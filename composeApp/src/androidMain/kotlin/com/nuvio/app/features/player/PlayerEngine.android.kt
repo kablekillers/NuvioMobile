@@ -760,6 +760,20 @@ private fun ExoPlayerSurface(
                     return
                 }
 
+                // Live TV: a channel that drops is reopened a few times; each reopen sets the link
+                // that failed aside, so the channel switches to its next best link by itself.
+                if (com.nuvio.app.livetv.player.LiveTvReconnect.canRetry(sourceUrl)) {
+                    val waitMs = com.nuvio.app.livetv.player.LiveTvReconnect.nextDelayMs()
+                    Log.w(TAG, "Live channel dropped (${error.errorCodeName}); reopening in ${waitMs}ms")
+                    coroutineScope.launch {
+                        kotlinx.coroutines.delay(waitMs)
+                        preserveAudioSelectionForReload("live reconnect")
+                        playbackResumeGeneration += 1
+                        latestOnError.value(null)
+                    }
+                    return
+                }
+
                 val isSourceError = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
                         error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
                         error.cause?.toString()?.contains("UnrecognizedInputFormatException") == true
@@ -787,6 +801,7 @@ private fun ExoPlayerSurface(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) com.nuvio.app.livetv.player.LiveTvReconnect.playing()
                 val stateName = when (playbackState) {
                     Player.STATE_IDLE -> "IDLE"
                     Player.STATE_BUFFERING -> "BUFFERING"

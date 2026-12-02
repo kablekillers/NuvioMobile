@@ -135,18 +135,21 @@ object SportsAddonCatalogs {
     /** Words that name a league's sport, for add-ons with their own catalog IDs (Plavio, CNCBridge, US TV…). */
     internal fun sportTerms(league: SportsLeague): List<String> = when (league.catalogSport) {
         "american_football" -> if (league == SportsLeague.COLLEGE_FOOTBALL) {
-            listOf("college football", "ncaa football", "ncaaf", "cfb")
+            listOf("college football", "ncaa football", "ncaaf", "cfb", "fbs", "fcs", "bowl games", "college sports", "ncaa sports")
         } else listOf("nfl", "american football", "redzone")
         "basketball" -> when (league) {
             SportsLeague.NBA -> listOf("nba", "basketball")
             SportsLeague.WNBA -> listOf("wnba", "basketball")
-            else -> listOf("ncaa basketball", "college basketball", "ncaab", "basketball")
+            else -> listOf(
+                "ncaa basketball", "college basketball", "ncaab", "ncaam", "ncaaw", "cbb", "wcbb", "march madness",
+                "mens college basketball", "womens college basketball", "college sports", "ncaa sports", "basketball",
+            )
         }
         "baseball" -> if (league == SportsLeague.COLLEGE_BASEBALL) {
-            listOf("college baseball", "ncaa baseball", "college world series")
+            listOf("college baseball", "ncaa baseball", "college world series", "college softball", "ncaa softball", "college sports", "ncaa sports")
         } else listOf("mlb", "baseball")
         "hockey" -> if (league == SportsLeague.NCAA_HOCKEY_MEN || league == SportsLeague.NCAA_HOCKEY_WOMEN) {
-            listOf("college hockey", "ncaa hockey", "frozen four")
+            listOf("college hockey", "ncaa hockey", "frozen four", "college sports", "ncaa sports")
         } else listOf("nhl", "hockey", "ice hockey")
         "fight" -> listOf("ufc", "mma", "boxing", "fight", "fights", "combat", "wrestling", "ppv")
         "tennis" -> listOf("tennis", "atp", "wta")
@@ -154,7 +157,7 @@ object SportsAddonCatalogs {
         "motor_sports" -> listOf("motorsport", "motorsports", "motor sport", "motor sports", "racing", "f1", "formula 1", "formula one", "nascar", "indycar", "motogp")
         "football" -> if (league == SportsLeague.MLS) listOf("mls", "major league soccer") else
             if (league == SportsLeague.WORLD_CUP) listOf("world cup", "fifa") else listOf("soccer", "football", "premier league", "epl", "la liga", "laliga", "champions league", "serie a", "bundesliga", "ligue 1", "mls")
-        "volleyball" -> listOf("volleyball", "college volleyball", "ncaa volleyball")
+        "volleyball" -> listOf("volleyball", "college volleyball", "ncaa volleyball", "college sports", "ncaa sports")
         "wrestling" -> listOf("wwe", "aew", "wrestling", "raw", "smackdown", "nxt")
         "rugby" -> listOf("rugby")
         "afl" -> listOf("afl", "aussie rules")

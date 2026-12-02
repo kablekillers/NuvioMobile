@@ -20,6 +20,9 @@ object LiveTvReconnect {
 
     @Volatile private var liveUrl: String? = null
 
+    /** Told which channel URL just dropped (the Kable Killers channel server uses it to switch links). */
+    @Volatile var onDrop: ((String) -> Unit)? = null
+
     fun arm(url: String, channelKey: String? = null) {
         armedUrl = if (enabled) url else null
         liveUrl = url
@@ -40,6 +43,8 @@ object LiveTvReconnect {
 
     /** Counts one more try and says how long to wait first, in milliseconds (1, 2, 4, 8, 8, 8 seconds). */
     fun nextDelayMs(): Long {
+        // Streams that fix themselves: the link that just dropped is set aside, so the retry gets the next best one.
+        armedUrl?.let { url -> runCatching { onDrop?.invoke(url) } }
         attempts += 1
         return minOf(8_000L, 500L shl attempts.coerceAtMost(4))
     }

@@ -11373,3 +11373,15 @@ PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_overv
 PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_overview_title_delegate$lambda$0()Lorg/jetbrains/compose/resources/StringResource;
 PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_production_description_delegate$lambda$0()Lorg/jetbrains/compose/resources/StringResource;
 PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_production_title_delegate$lambda$0()Lorg/jetbrains/compose/resources/StringResource;
+HSPLcom/nuvio/app/features/sports/**->**(**)**
+Lcom/nuvio/app/features/sports/**;
+HSPLcom/nuvio/app/features/livetv/**->**(**)**
+Lcom/nuvio/app/features/livetv/**;
+HSPLcom/nuvio/app/livetv/**->**(**)**
+Lcom/nuvio/app/livetv/**;
+HSPLcom/nuvio/app/features/music/**->**(**)**
+Lcom/nuvio/app/features/music/**;
+HSPLcom/nuvio/app/music/**->**(**)**
+Lcom/nuvio/app/music/**;
+HSPLcom/nuvio/app/features/streams/**->**(**)**
+Lcom/nuvio/app/features/streams/**;

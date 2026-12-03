@@ -22,6 +22,11 @@ internal class KableKillersIntro(private val activity: Activity) {
     private var videoView: VideoView? = null
 
     fun playIfDue() {
+        // Lite mode (on for a profile on this device) skips the start-up intro.
+        val lite = runCatching {
+            activity.getSharedPreferences("kk_lite_mode", android.content.Context.MODE_PRIVATE).all.keys.any { it.startsWith("p") }
+        }.getOrDefault(false)
+        if (lite) return
         play()
     }
 

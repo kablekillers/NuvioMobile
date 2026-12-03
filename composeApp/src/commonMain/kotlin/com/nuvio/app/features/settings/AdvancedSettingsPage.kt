@@ -72,6 +72,21 @@ internal fun LazyListScope.advancedSettingsContent(
             }
         }
     }
+    item {
+        val liteFlow = remember { LiteModeRepository.ensureLoaded(); LiteModeRepository.enabled }
+        val lite by liteFlow.collectAsStateWithLifecycle()
+        SettingsSection(title = "Performance", isTablet = isTablet) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Lite mode",
+                    description = "Turns off background trailers, the moving backdrop, poster animations and the home hero for a faster, smoother app. Turning it off brings your settings back.",
+                    checked = lite,
+                    isTablet = isTablet,
+                    onCheckedChange = LiteModeRepository::setEnabled,
+                )
+            }
+        }
+    }
     if (SentrySettingsRepository.isSupported) {
         item {
             val sentryEnabledFlow = remember {

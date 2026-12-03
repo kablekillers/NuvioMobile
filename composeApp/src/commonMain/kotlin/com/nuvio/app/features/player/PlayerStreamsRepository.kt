@@ -308,7 +308,10 @@ object PlayerStreamsRepository {
             serverSources = serverSources,
             pluginProviderGroups = pluginProviderGroups,
         )
-        val installedAddonOrder = streamAddons.map { it.addonName }
+        // Add-ons that keep failing or answer slowly go after the others; otherwise the user's order.
+        val installedAddonOrder = streamAddons
+            .sortedBy { if (com.nuvio.app.features.streams.AddonSpeedTracker.isUnreliable(it.manifest.transportUrl)) 1 else 0 }
+            .map { it.addonName }
         val initialGroups = StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
             AddonStreamGroup(
                 addonName = addon.addonName,
@@ -351,6 +354,11 @@ object PlayerStreamsRepository {
             }
 
             fun publishStreamGroup(group: AddonStreamGroup) {
+                // Movies and episodes: start testing links as they arrive, so the links screen
+                // opens with ⚡ Working and Top Working already filled in.
+                if (!com.nuvio.app.features.streams.LiveLinkChecker.appliesTo(type) && group.streams.isNotEmpty()) {
+                    com.nuvio.app.features.streams.VodLinkChecker.check(group.streams)
+                }
                 stateFlow.update { current ->
                     val updated = StreamAutoPlaySelector.orderAddonStreams(
                         groups = current.groups.map { currentGroup ->

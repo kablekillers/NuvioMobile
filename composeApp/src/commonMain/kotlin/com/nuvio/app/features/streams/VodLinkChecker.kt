@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,10 +29,14 @@ internal expect suspend fun probeVodLink(url: String, headers: Map<String, Strin
 internal object VodLinkChecker {
     private const val TTL_MILLIS = 10 * 60_000L
     private const val BATCH = 6
-    private const val MAX_TESTS = 18
+    private const val PER_LIST = 18
+    private const val QUEUE_CAP = 36
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val results = mutableStateMapOf<String, Pair<VodProbe, Long>>()
-    private var job: Job? = null
+    private val queue = ArrayDeque<Triple<String, String, Map<String, String>>>()
+    private val queued = mutableSetOf<String>()
+    private var worker: Job? = null
+    private val speeds = ArrayDeque<Double>()
 
     private fun now() = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
@@ -59,12 +64,42 @@ internal object VodLinkChecker {
         // …or one the add-on itself marks as cached ("[RD+]", "⚡", "cached", "instant").
         (urlOf(stream) == null && cachedMark.containsMatchIn(label(stream)))
 
-    /** Sharpest first, then the fastest download. */
+    /**
+     * The connection estimate: the fastest of the last 20 working downloads, once there are 3.
+     * (The 1 MB test reads low, so the fastest one is the closest to the real speed.)
+     */
+    fun connectionMbps(): Double? = synchronized(speeds) { if (speeds.size >= 3) speeds.max() else null }
+
+    /** Speed each picture size needs (generous, since the short test reads low). */
+    private fun neededMbps(height: Int): Double = when {
+        height >= 2160 -> 15.0
+        height >= 1440 -> 10.0
+        height >= 1080 -> 5.0
+        height >= 720 -> 2.5
+        else -> 0.0
+    }
+
+    private val heights = listOf(2160, 1440, 1080, 720, 480)
+
+    /**
+     * The quality a link can really deliver here: its advertised size only if both its own speed
+     * and the connection keep up; otherwise the best lower size they can keep up with.
+     */
+    fun effectiveHeight(stream: StreamItem): Int {
+        val advertised = advertisedHeight(label(stream))
+        if (advertised == 0) return 0
+        val own = probe(stream)?.takeIf { it.state == LiveProbeState.Verified }?.mbps
+        val connection = connectionMbps()
+        if (own == null && connection == null) return advertised
+        val limit = minOf(own ?: Double.MAX_VALUE, connection ?: Double.MAX_VALUE)
+        return heights.firstOrNull { it <= advertised && neededMbps(it) <= limit } ?: 480
+    }
+
+    /** Real quality first, then speed. */
     fun rank(stream: StreamItem): Double {
         val p = probe(stream)
-        val height = advertisedHeight(label(stream))
         // Cached torrents rank with working links by quality; a measured speed breaks ties.
-        return height * 1_000.0 + (p?.mbps ?: if (isCached(stream)) 50.0 else 0.0).coerceAtMost(999.0)
+        return effectiveHeight(stream) * 1_000.0 + (p?.mbps ?: if (isCached(stream)) 50.0 else 0.0).coerceAtMost(999.0)
     }
 
     fun top(streams: List<StreamItem>, count: Int = 6): List<StreamItem> =
@@ -73,27 +108,55 @@ internal object VodLinkChecker {
             .sortedByDescending { rank(it) }
             .take(count)
 
+    /**
+     * Adds a list's untested links to the queue (up to 18 per list, sharpest first, queue capped
+     * at 36). Lists grow as add-ons answer: calling this again never stops tests in progress.
+     */
     fun check(streams: List<StreamItem>) {
         val time = now()
-        val queue = streams
+        val fresh = streams
             .mapNotNull { s -> urlOf(s)?.let { url -> Triple(key(url, sanitizePlaybackHeaders(s.behaviorHints.proxyHeaders?.request)), url, s) } }
             .distinctBy { it.first }
             .filter { (k, _, _) -> results[k]?.let { time - it.second > TTL_MILLIS } ?: true }
             .sortedByDescending { advertisedHeight(label(it.third)) }
-            .take(MAX_TESTS)
-        if (queue.isEmpty()) return
-        job?.cancel()
-        job = scope.launch {
-            for (batch in queue.chunked(BATCH)) {
-                val probes = batch.map { (k, url, s) ->
+            .take(PER_LIST)
+        if (fresh.isEmpty()) return
+        synchronized(queue) {
+            fresh.forEach { (k, url, s) ->
+                if (k !in queued && queue.size < QUEUE_CAP) {
+                    queue.addLast(Triple(k, url, sanitizePlaybackHeaders(s.behaviorHints.proxyHeaders?.request)))
+                    queued += k
+                }
+            }
+            if (worker?.isActive != true) worker = scope.launch { drain() }
+        }
+    }
+
+    /** One worker: six tests at a time until the queue is empty. */
+    private suspend fun drain() {
+        while (true) {
+            val batch = synchronized(queue) {
+                val b = mutableListOf<Triple<String, String, Map<String, String>>>()
+                while (b.size < BATCH && queue.isNotEmpty()) b += queue.removeFirst()
+                b
+            }
+            if (batch.isEmpty()) return
+            val probes = coroutineScope {
+                batch.map { (k, url, headers) ->
                     async {
-                        val headers = sanitizePlaybackHeaders(s.behaviorHints.proxyHeaders?.request)
                         k to (withTimeoutOrNull(9_000) { runCatching { probeVodLink(url, headers) }.getOrNull() }
                             ?: VodProbe(LiveProbeState.Unclear))
                     }
                 }.awaitAll()
-                withContext(Dispatchers.Main) { probes.forEach { (k, p) -> results[k] = p to now() } }
             }
+            probes.forEach { (_, p) ->
+                if (p.state == LiveProbeState.Verified && p.mbps > 0) synchronized(speeds) {
+                    speeds.addLast(p.mbps)
+                    while (speeds.size > 20) speeds.removeFirst()
+                }
+            }
+            withContext(Dispatchers.Main) { probes.forEach { (k, p) -> results[k] = p to now() } }
+            synchronized(queue) { batch.forEach { queued -= it.first } }
         }
     }
 }

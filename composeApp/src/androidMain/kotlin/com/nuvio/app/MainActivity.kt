@@ -149,6 +149,8 @@ open class MainActivity : AppCompatActivity() {
         WatchProgressStorage.initialize(applicationContext)
         StreamLinkCacheStorage.initialize(applicationContext)
         com.nuvio.app.features.streams.LinkMemoryStorage.initialize(applicationContext)
+        com.nuvio.app.features.streams.AddonSpeedStorage.initialize(applicationContext)
+        com.nuvio.app.features.settings.LiteModeStorage.initialize(applicationContext)
         StreamBadgeSettingsStorage.initialize(applicationContext)
         BingeGroupCacheStorage.initialize(applicationContext)
         PluginStorage.initialize(applicationContext)

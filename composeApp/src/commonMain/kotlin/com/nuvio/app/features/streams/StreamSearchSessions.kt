@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -241,15 +242,29 @@ private fun CoroutineScope.launchStreamSearchTasks(
                 id = targets.videoId,
             )
             log.d { "Fetching streams from: $url" }
-            val group = runCatchingUnlessCancelled {
-                val payload = fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+            // Slow or failing add-ons get 9 s, everyone else 25 s; each answer is timed for next time.
+            val manifestUrl = addon.manifest.transportUrl
+            val timeoutMs = AddonSpeedTracker.timeoutFor(manifestUrl)
+            val startedMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            val result = runCatchingUnlessCancelled {
+                val payload = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+                    fetchAddonResponseText(url = url, forceRefresh = forceRefresh)
+                } ?: throw IllegalStateException("${addon.addonName} took longer than ${timeoutMs / 1000} s")
                 StreamParser.parse(
                     payload = payload,
                     addonName = addon.addonName,
                     addonId = addon.addonId,
                     addonLogo = addon.manifest.logoUrl,
                 )
-            }.fold(
+            }
+            if (isActive) {
+                AddonSpeedTracker.record(
+                    manifestUrl,
+                    kotlin.time.Clock.System.now().toEpochMilliseconds() - startedMs,
+                    failed = result.isFailure,
+                )
+            }
+            val group = result.fold(
                 onSuccess = { streams ->
                     log.d { "Got ${streams.size} streams from ${addon.addonName}" }
                     AddonStreamGroup(addon.addonName, addon.addonId, streams, isLoading = false)

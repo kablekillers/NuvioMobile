@@ -812,7 +812,7 @@ fun MetaDetailsScreen(
                 LaunchedEffect(meta.type, primaryVideoId, prefetchCanStream) {
                     if (!prefetchCanStream) return@LaunchedEffect
                     if ((meta.type == "series" || hasEpisodes) && seriesAction == null) return@LaunchedEffect
-                    delay(1_500L)
+                    delay(600L)
                     com.nuvio.app.features.player.PlayerStreamsRepository.prefetchSources(
                         type = meta.type,
                         videoId = primaryVideoId,

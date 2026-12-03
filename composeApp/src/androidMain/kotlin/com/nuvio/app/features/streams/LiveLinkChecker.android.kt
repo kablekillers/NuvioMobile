@@ -124,3 +124,57 @@ private fun fetchStart(url: String, headers: Map<String, String>): Probe = try {
 } catch (_: Exception) {
     Probe.NoAnswer
 }
+
+/**
+ * Movie / episode link check: asks for the first 1 MB, times the first byte and the download
+ * speed. Dead on an error status, a web page instead of video, or no server.
+ */
+internal actual suspend fun probeVodLink(url: String, headers: Map<String, String>): VodProbe =
+    withContext(Dispatchers.IO) {
+        val started = System.nanoTime()
+        try {
+            val connection: HttpURLConnection = PlayerPlaybackNetworking.openConnection(
+                url = url,
+                headers = headers,
+                method = "GET",
+                connectTimeoutMs = 7_000,
+                readTimeoutMs = 7_000,
+                range = "bytes=0-1048575",
+            )
+            try {
+                val code = connection.responseCode
+                if (isGoneStatus(code) || code == 401 || code == 403 || code == 416) return@withContext VodProbe(LiveProbeState.Dead)
+                if (code !in 200..299) return@withContext VodProbe(LiveProbeState.Unclear)
+                val type = connection.contentType.orEmpty()
+                if (type.contains("text/html", ignoreCase = true)) return@withContext VodProbe(LiveProbeState.Dead)
+                var firstByteMs = 0L
+                var total = 0L
+                val readStart = System.nanoTime()
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(65_536)
+                    while (total < 1_048_576) {
+                        val n = input.read(buffer)
+                        if (n <= 0) break
+                        if (total == 0L) {
+                            firstByteMs = (System.nanoTime() - started) / 1_000_000
+                            if (htmlStart.containsMatchIn(String(buffer, 0, minOf(n, 200)))) return@withContext VodProbe(LiveProbeState.Dead)
+                        }
+                        total += n
+                        // Don't spend more than 4 seconds on one link.
+                        if ((System.nanoTime() - readStart) > 4_000_000_000L) break
+                    }
+                }
+                if (total == 0L) return@withContext VodProbe(LiveProbeState.Unclear)
+                val seconds = ((System.nanoTime() - readStart) / 1e9).coerceAtLeast(0.05)
+                VodProbe(LiveProbeState.Verified, firstByteMs, (total * 8 / seconds / 1_000_000.0))
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: UnknownHostException) {
+            VodProbe(LiveProbeState.Dead)
+        } catch (_: ConnectException) {
+            VodProbe(LiveProbeState.Dead)
+        } catch (_: Exception) {
+            VodProbe(LiveProbeState.Unclear)
+        }
+    }

@@ -129,6 +129,16 @@ internal fun StreamCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
                 }
+                VodLinkChecker.probe(stream)?.takeIf { it.state == LiveProbeState.Verified }?.let { p ->
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "⚡ Working" + (if (p.mbps >= 1) " · ${p.mbps.toInt()} Mbps" else ""),
+                        color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
                 if (LiveLinkChecker.health(stream) == LinkHealth.Verified) {
                     Spacer(modifier = Modifier.width(8.dp))
                     val h = LiveLinkChecker.height(stream)

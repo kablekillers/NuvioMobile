@@ -707,6 +707,11 @@ internal fun StreamList(
     val rawUiState = uiState
     val testedStreams = if (liveCheck) rawUiState.groups.flatMap { it.streams } else emptyList()
     LaunchedEffect(testedStreams) { if (testedStreams.isNotEmpty()) LiveLinkChecker.check(testedStreams) }
+    // Movies and episodes: test the links in the background too (best quality first, six at a
+    // time); the best six that work (sharpest, then fastest) are shown at the top.
+    val vodStreams = if (liveCheck) emptyList() else rawUiState.groups.flatMap { it.streams }
+    LaunchedEffect(vodStreams.size) { if (vodStreams.isNotEmpty()) VodLinkChecker.check(vodStreams) }
+    val topWorking = if (liveCheck || uiState.selectedFilter != null) emptyList() else VodLinkChecker.top(vodStreams)
     val checkable = testedStreams.filter { LiveLinkChecker.health(it) != null }
     val deadCount = checkable.count { LiveLinkChecker.health(it) == LinkHealth.Dead }
     val hideDead = liveCheck && deadCount > 0 && deadCount < checkable.size
@@ -814,6 +819,41 @@ internal fun StreamList(
             }
 
             else -> {
+                if (topWorking.isNotEmpty()) {
+                    item(key = "top_working_header") {
+                        Text(
+                            text = "⚡ TOP WORKING",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                    }
+                    topWorking.forEachIndexed { i, stream ->
+                        item(key = "top_working_$i") {
+                            Column {
+                                StreamCard(
+                                    stream = stream,
+                                    enabled = true,
+                                    appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
+                                    showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
+                                    showAddonLogo = streamBadgeSettings.showAddonLogo,
+                                    badgePlacement = streamBadgeSettings.badgePlacement,
+                                    onClick = { onStreamSelected(stream, resumePositionMs, resumeProgressFraction) },
+                                    onLongClick = { onStreamLongPress(stream) },
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+                        }
+                    }
+                    item(key = "all_links_header") {
+                        Text(
+                            text = "ALL LINKS",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                    }
+                }
                 filteredGroups.forEachIndexed { groupIndex, group ->
                     streamSection(
                         sectionKey = streamSectionRenderKey(groupIndex = groupIndex, group = group),

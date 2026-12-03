@@ -54,15 +54,24 @@ internal object VodLinkChecker {
 
     fun isWorking(stream: StreamItem) = probe(stream)?.state == LiveProbeState.Verified
 
+    /** A torrent your debrid service already has (looked up, nothing downloaded). */
+    fun isCached(stream: StreamItem) = stream.debridCacheStatus?.state == StreamDebridCacheState.CACHED ||
+        // …or one the add-on itself marks as cached ("[RD+]", "⚡", "cached", "instant").
+        (urlOf(stream) == null && cachedMark.containsMatchIn(label(stream)))
+
     /** Sharpest first, then the fastest download. */
     fun rank(stream: StreamItem): Double {
         val p = probe(stream)
         val height = advertisedHeight(label(stream))
-        return height * 1_000.0 + (p?.mbps ?: 0.0).coerceAtMost(999.0)
+        // Cached torrents rank with working links by quality; a measured speed breaks ties.
+        return height * 1_000.0 + (p?.mbps ?: if (isCached(stream)) 50.0 else 0.0).coerceAtMost(999.0)
     }
 
     fun top(streams: List<StreamItem>, count: Int = 6): List<StreamItem> =
-        streams.filter { isWorking(it) }.distinctBy { keyOf(it) }.sortedByDescending { rank(it) }.take(count)
+        streams.filter { isWorking(it) || isCached(it) }
+            .distinctBy { keyOf(it) ?: ("hash:" + (it.infoHash ?: it.streamLabel)) }
+            .sortedByDescending { rank(it) }
+            .take(count)
 
     fun check(streams: List<StreamItem>) {
         val time = now()

@@ -129,6 +129,16 @@ internal fun StreamCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
                 }
+                if (VodLinkChecker.isCached(stream) && !VodLinkChecker.isWorking(stream)) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "⚡ Cached",
+                        color = androidx.compose.ui.graphics.Color(0xFF4ADE80),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
                 VodLinkChecker.probe(stream)?.takeIf { it.state == LiveProbeState.Verified }?.let { p ->
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(

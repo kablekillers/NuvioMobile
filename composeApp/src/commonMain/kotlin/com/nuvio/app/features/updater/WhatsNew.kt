@@ -48,6 +48,10 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.13" to listOf(
+            "Movies and shows: links are tested in the background, and the ones that work get a ⚡ Working tag with their speed.",
+            "The best six working links, plus cached torrents (⚡ Cached), sit at the top of every movie and episode source list.",
+        ),
         "0.9.12" to listOf(
             "Fixed: skipping forward or back on certain movies no longer sends them back to the beginning.",
         ),

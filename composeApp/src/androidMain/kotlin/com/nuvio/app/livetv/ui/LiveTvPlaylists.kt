@@ -188,8 +188,14 @@ fun AddPlaylistDialog(
     onXtream: (name: String, server: String, username: String, password: String) -> Unit,
     onStalker: (name: String, portal: String, mac: String) -> Unit = { _, _, _ -> },
 ) {
-    // 0: M3U link, 1: Xtream login, 2: Stalker portal
+    // 0: M3U link, 1: Xtream login, 2: Stalker portal, 3: a channel list from an add-on
     var mode by remember { mutableStateOf(0) }
+    var addonLists by remember { mutableStateOf<List<com.nuvio.app.features.livetv.KkLiveChannels.AddonChannelList>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(mode) {
+        if (mode == 3 && addonLists == null) {
+            addonLists = runCatching { com.nuvio.app.features.livetv.KkLiveChannels.addonChannelLists() }.getOrDefault(emptyList())
+        }
+    }
     val xtream = mode == 1
     val stalker = mode == 2
     var name by remember { mutableStateOf("") }
@@ -217,6 +223,27 @@ fun AddPlaylistDialog(
                     FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("Xtream") })
                     FilterChip(selected = mode == 2, onClick = { mode = 2 }, label = { Text("Stalker", maxLines = 1) })
                 }
+                FilterChip(selected = mode == 3, onClick = { mode = 3 }, label = { Text("From an add-on (PenguPlay…)", maxLines = 1) })
+                if (mode == 3) {
+                    val lists = addonLists
+                    when {
+                        lists == null -> Text("Looking at your add-ons…", color = Color(0xFFB0B0B0))
+                        lists.isEmpty() -> Text("None of your add-ons has a channel list. Install one (like PenguPlay with Live TV on) first.", color = Color(0xFFB0B0B0))
+                        else -> {
+                            Text("Each list is added as its own playlist. Channels we know get guide listings.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
+                            lists.forEach { list ->
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .clickable { onM3u(name.ifBlank { list.playlistName }, com.nuvio.app.features.livetv.KkLiveChannels.addonPlaylistUrl(list)) }
+                                        .padding(vertical = 8.dp),
+                                ) {
+                                    Text(list.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(list.addonName, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
+                                }
+                            }
+                        }
+                    }
+                }
                 OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(Res.string.live_tv_ui_name_optional)) }, modifier = Modifier.fillMaxWidth(), colors = fieldColors())
                 if (stalker) {
                     OutlinedTextField(
@@ -230,6 +257,8 @@ fun AddPlaylistDialog(
                         isError = mac.isNotBlank() && !com.nuvio.app.livetv.data.StalkerClient.isValidMac(mac),
                     )
                     Text(stringResource(Res.string.live_tv_ui_use_the_mac_address_your_provider_registered_for_you), style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
+                } else if (mode == 3) {
+                    // picked from the list above
                 } else if (!xtream) {
                     OutlinedTextField(
                         url, { text ->

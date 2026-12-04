@@ -124,6 +124,15 @@ object KkLiveServer {
                         newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)
                     }
                 }
+                path == "/kk/addon.m3u" -> {
+                    // A channel list picked from an add-on (e.g. PenguPlay "US TV RAW"), as its own playlist.
+                    val code = session.parameters["l"]?.firstOrNull().orEmpty()
+                    val body = runBlocking {
+                        withTimeoutOrNull(120_000) { runCatching { KkLiveChannels.addonPlaylist(code) }.getOrNull() }
+                    }
+                    if (body == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "That add-on's channel list isn't available right now")
+                    else newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)
+                }
                 path.startsWith("/kk/ch/") -> {
                     val slug = path.removePrefix("/kk/ch/").trim('/')
                     val stream = runBlocking { withTimeoutOrNull(30_000) { KkLiveChannels.resolve(slug) } }

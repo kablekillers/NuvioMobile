@@ -456,6 +456,7 @@ object KkLiveChannels {
     /** Every link for a channel (lineup or add-on channel), for the source list. */
     suspend fun sources(slug: String): List<KkPlayableSource> = withContext(Dispatchers.Default) {
         if (slug.startsWith("cable-")) return@withContext KkCableLineup.sources(slug)
+        if (slug.startsWith(ADDON_LIST_PREFIX)) return@withContext addonListSources(slug)
         val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug } ?: return@withContext emptyList()
         streamsFor(channel).map { (stream, url) ->
             KkPlayableSource(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName,
@@ -482,6 +483,7 @@ object KkLiveChannels {
 
     suspend fun resolve(slug: String): KkResolvedStream? = withContext(Dispatchers.Default) {
         if (slug.startsWith("cable-")) return@withContext KkCableLineup.resolve(slug)
+        if (slug.startsWith(ADDON_LIST_PREFIX)) return@withContext pickFrom(slug, addonListSources(slug))
         val channel = (cachedOrSaved() ?: channels()).firstOrNull { it.slug == slug }
             ?: channels(force = true).firstOrNull { it.slug == slug }
             ?: return@withContext null
@@ -490,5 +492,93 @@ object KkLiveChannels {
                 listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").trim())
         }.distinctBy { it.url }
         pickFrom(slug, found)
+    }
+
+    // ---- Channel lists picked from an add-on (e.g. PenguPlay's "US TV RAW") ----
+
+    /** One add-on channel list that can be added to Live TV as its own playlist. */
+    data class AddonChannelList(val addonName: String, val manifestUrl: String, val type: String, val catalogId: String, val name: String) {
+        val playlistName: String get() = "$name · $addonName"
+    }
+
+    private const val ADDON_PLAYLIST_PATH = "/kk/addon.m3u"
+    const val ADDON_LIST_PREFIX = "al-"
+
+    private fun hex(text: String) = text.encodeToByteArray().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+    private fun unhex(text: String): String? = runCatching {
+        ByteArray(text.length / 2) { i -> text.substring(i * 2, i * 2 + 2).toInt(16).toByte() }.decodeToString()
+    }.getOrNull()
+
+    /** Every live channel list in the installed add-ons (with links), for the picker. */
+    suspend fun addonChannelLists(): List<AddonChannelList> = withContext(Dispatchers.Default) {
+        readyAddons().flatMap { addon ->
+            val manifest = addon.manifest ?: return@flatMap emptyList()
+            manifest.catalogs.filter { catalog ->
+                catalog.type.lowercase() in liveTypes &&
+                    catalog.extra.none { it.isRequired && it.name !in setOf("skip") } &&
+                    manifest.resources.any { it.name == "stream" && (it.types.isEmpty() || catalog.type in it.types) }
+            }.map { AddonChannelList(addon.displayTitle, manifest.transportUrl, it.type, it.id, it.name.ifBlank { it.id }) }
+        }
+    }
+
+    fun addonPlaylistUrl(list: AddonChannelList): String =
+        "$BASE/addon.m3u?l=" + hex(listOf(list.manifestUrl, list.type, list.catalogId, list.name).joinToString("\n"))
+
+    /** The playlist (#EXTM3U) for one add-on list: every channel in it, guide-matched where we can. */
+    suspend fun addonPlaylist(code: String): String? = withContext(Dispatchers.Default) {
+        val parts = unhex(code)?.split("\n") ?: return@withContext null
+        if (parts.size < 4) return@withContext null
+        val (manifestUrl, type, catalogId, listName) = parts
+        val addon = readyAddons().firstOrNull { it.manifest?.transportUrl == manifestUrl } ?: return@withContext null
+        val catalog = addon.manifest?.catalogs?.firstOrNull { it.id == catalogId && it.type == type }
+        val skipRequired = catalog?.extra?.any { it.name == "skip" && it.isRequired } == true
+        val items = mutableListOf<com.nuvio.app.features.home.MetaPreview>()
+        var skip = 0
+        val seen = mutableSetOf<String>()
+        for (pageNumber in 0 until 40) {
+            val page = withTimeoutOrNull(15_000) {
+                runCatching {
+                    fetchCatalogPage(manifestUrl = manifestUrl, type = type, catalogId = catalogId,
+                        skip = if (skip == 0 && !skipRequired) null else skip, includeInitialSkip = skipRequired)
+                }.getOrNull()
+            } ?: break
+            val fresh = page.items.filter { seen.add(it.id) }
+            if (fresh.isEmpty()) break
+            items += fresh
+            skip += page.items.size
+            if (items.size >= 4_000) break
+        }
+        val ids = runCatching { KkCableLineup.guideIds() }.getOrDefault(emptyMap())
+        buildString {
+            append("#EXTM3U x-tvg-url=\"").append(KkCableLineup.GUIDE_URL).append("\"\n")
+            items.forEach { item ->
+                val slug = ADDON_LIST_PREFIX + hex(listOf(manifestUrl, item.type.ifBlank { type }, item.id, item.name).joinToString("\n"))
+                // Guide matching: a channel we know (ESPN, CNN…) gets the guide's id for it.
+                val tvgId = KkCableLineup.match(item.name)?.let { ids[it.slug] }
+                append("#EXTINF:-1")
+                tvgId?.let { append(" tvg-id=\"").append(it).append('"') }
+                append(" tvg-name=\"").append(item.name.replace("\"", "'")).append('"')
+                (item.logo ?: item.poster)?.let { append(" tvg-logo=\"").append(it).append('"') }
+                append(" group-title=\"").append(listName.replace("\"", "'")).append("\",").append(item.name).append('\n')
+                append(channelUrl(slug)).append('\n')
+            }
+        }
+    }
+
+    /** The one add-on channel an "al-" slug stands for, as a source to get links from. */
+    private suspend fun addonListChannel(slug: String): KkLiveChannel? {
+        val parts = unhex(slug.removePrefix(ADDON_LIST_PREFIX))?.split("\n") ?: return null
+        if (parts.size < 4) return null
+        val (manifestUrl, type, id, name) = parts
+        val addon = readyAddons().firstOrNull { it.manifest?.transportUrl == manifestUrl } ?: return null
+        return KkLiveChannel(slug = slug, name = name, group = "", sources = listOf(KkChannelSource(addon.displayTitle, type, id, name)))
+    }
+
+    internal suspend fun addonListSources(slug: String): List<KkPlayableSource> {
+        val channel = addonListChannel(slug) ?: return emptyList()
+        return streamsFor(channel, limit = 1).map { (stream, url) ->
+            KkPlayableSource(url, sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request), stream.addonName,
+                listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").trim())
+        }.distinctBy { it.url }
     }
 }

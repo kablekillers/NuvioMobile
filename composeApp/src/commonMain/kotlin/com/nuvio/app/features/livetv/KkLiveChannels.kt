@@ -497,7 +497,15 @@ object KkLiveChannels {
     // ---- Channel lists picked from an add-on (e.g. PenguPlay's "US TV RAW") ----
 
     /** One add-on channel list that can be added to Live TV as its own playlist. */
-    data class AddonChannelList(val addonName: String, val manifestUrl: String, val type: String, val catalogId: String, val name: String) {
+    data class AddonChannelList(
+        val addonName: String,
+        val manifestUrl: String,
+        val type: String,
+        val catalogId: String,
+        val name: String,
+        /** For lists that need a choice (e.g. a country or network), the choice made. */
+        val genre: String? = null,
+    ) {
         val playlistName: String get() = "$name · $addonName"
     }
 
@@ -515,20 +523,31 @@ object KkLiveChannels {
             val manifest = addon.manifest ?: return@flatMap emptyList()
             manifest.catalogs.filter { catalog ->
                 catalog.type.lowercase() in liveTypes &&
-                    catalog.extra.none { it.isRequired && it.name !in setOf("skip") } &&
-                    manifest.resources.any { it.name == "stream" && (it.types.isEmpty() || catalog.type in it.types) }
-            }.map { AddonChannelList(addon.displayTitle, manifest.transportUrl, it.type, it.id, it.name.ifBlank { it.id }) }
+                    // A required search can't be listed; a required choice (genre) is listed once per option.
+                    catalog.extra.none { it.isRequired && it.name !in setOf("skip", "genre") } &&
+                    catalog.extra.none { it.isRequired && it.name == "genre" && it.options.isEmpty() } &&
+                    manifest.resources.any { it.name == "stream" && (it.types.isEmpty() || catalog.type.lowercase() in it.types.map(String::lowercase)) }
+            }.flatMap { catalog ->
+                val title = catalog.name.ifBlank { catalog.id }
+                val genre = catalog.extra.firstOrNull { it.name == "genre" }
+                if (genre != null && genre.isRequired) {
+                    genre.options.map { option ->
+                        AddonChannelList(addon.displayTitle, manifest.transportUrl, catalog.type, catalog.id, "$title · $option", option)
+                    }
+                } else listOf(AddonChannelList(addon.displayTitle, manifest.transportUrl, catalog.type, catalog.id, title))
+            }
         }
     }
 
     fun addonPlaylistUrl(list: AddonChannelList): String =
-        "$BASE/addon.m3u?l=" + hex(listOf(list.manifestUrl, list.type, list.catalogId, list.name).joinToString("\n"))
+        "$BASE/addon.m3u?l=" + hex(listOf(list.manifestUrl, list.type, list.catalogId, list.name, list.genre.orEmpty()).joinToString("\n"))
 
     /** The playlist (#EXTM3U) for one add-on list: every channel in it, guide-matched where we can. */
     suspend fun addonPlaylist(code: String): String? = withContext(Dispatchers.Default) {
         val parts = unhex(code)?.split("\n") ?: return@withContext null
         if (parts.size < 4) return@withContext null
         val (manifestUrl, type, catalogId, listName) = parts
+        val genre = parts.getOrNull(4)?.takeIf { it.isNotBlank() }
         val addon = readyAddons().firstOrNull { it.manifest?.transportUrl == manifestUrl } ?: return@withContext null
         val catalog = addon.manifest?.catalogs?.firstOrNull { it.id == catalogId && it.type == type }
         val skipRequired = catalog?.extra?.any { it.name == "skip" && it.isRequired } == true
@@ -538,7 +557,7 @@ object KkLiveChannels {
         for (pageNumber in 0 until 40) {
             val page = withTimeoutOrNull(15_000) {
                 runCatching {
-                    fetchCatalogPage(manifestUrl = manifestUrl, type = type, catalogId = catalogId,
+                    fetchCatalogPage(manifestUrl = manifestUrl, type = type, catalogId = catalogId, genre = genre,
                         skip = if (skip == 0 && !skipRequired) null else skip, includeInitialSkip = skipRequired)
                 }.getOrNull()
             } ?: break

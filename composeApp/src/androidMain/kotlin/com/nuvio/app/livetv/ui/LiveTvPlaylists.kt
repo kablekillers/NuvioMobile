@@ -190,6 +190,7 @@ fun AddPlaylistDialog(
 ) {
     // 0: M3U link, 1: Xtream login, 2: Stalker portal, 3: a channel list from an add-on
     var mode by remember { mutableStateOf(0) }
+    var listFilter by remember { mutableStateOf("") }
     var addonLists by remember { mutableStateOf<List<com.nuvio.app.features.livetv.KkLiveChannels.AddonChannelList>?>(null) }
     androidx.compose.runtime.LaunchedEffect(mode) {
         if (mode == 3 && addonLists == null) {
@@ -231,7 +232,12 @@ fun AddPlaylistDialog(
                         lists.isEmpty() -> Text("None of your add-ons has a channel list. Install one (like PenguPlay with Live TV on) first.", color = Color(0xFFB0B0B0))
                         else -> {
                             Text("Each list is added as its own playlist. Channels we know get guide listings.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFB0B0B0))
-                            lists.forEach { list ->
+                            OutlinedTextField(
+                                listFilter, { listFilter = it }, singleLine = true,
+                                label = { Text("Find a list (e.g. raw, pengu)") }, modifier = Modifier.fillMaxWidth(), colors = fieldColors(),
+                            )
+                            val wanted = listFilter.trim().lowercase()
+                            lists.filter { wanted.isEmpty() || wanted in it.name.lowercase() || wanted in it.addonName.lowercase() }.forEach { list ->
                                 Column(
                                     Modifier.fillMaxWidth()
                                         .clickable { onM3u(name.ifBlank { list.playlistName }, com.nuvio.app.features.livetv.KkLiveChannels.addonPlaylistUrl(list)) }

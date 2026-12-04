@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -20,6 +21,31 @@ import java.io.File
  */
 object KkLiveServer {
     private var server: Server? = null
+    private var playlistDir: File? = null
+    private val buildScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private val building = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<String?>>()
+    private val builtAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Playlists answer at once from the last copy kept on the phone, and are rebuilt in the
+     * background (every 10 minutes at most). The first time, it waits up to [firstWaitMs] — a
+     * slow download can no longer leave Live TV hanging with "took too long".
+     */
+    internal fun cachedPlaylist(key: String, firstWaitMs: Long, build: suspend () -> String?): String? {
+        val file = playlistDir?.let { File(it, key.hashCode().toUInt().toString(16) + ".m3u") }
+        val saved = runCatching { file?.takeIf { it.exists() }?.readText() }.getOrNull()?.takeIf { "#EXTM3U" in it }
+        val stale = System.currentTimeMillis() - (builtAt[key] ?: 0L) > 10 * 60_000L
+        val job = if (saved == null || stale) synchronized(building) {
+            building[key]?.takeIf { it.isActive } ?: buildScope.async {
+                build()?.takeIf { "#EXTM3U" in it && "#EXTINF" in it }?.also { text ->
+                    runCatching { file?.parentFile?.mkdirs(); file?.writeText(text) }
+                    builtAt[key] = System.currentTimeMillis()
+                }
+            }.also { building[key] = it }
+        } else null
+        if (saved != null) return saved
+        return runBlocking { withTimeoutOrNull(firstWaitMs) { job?.await() } }
+    }
 
     fun start(context: Context) {
         com.nuvio.app.livetv.player.LiveTvReconnect.onDrop = ::linkDropped
@@ -33,6 +59,7 @@ object KkLiveServer {
         }
         if (server != null) return
         val app = context.applicationContext
+        playlistDir = File(app.filesDir, "livetv/kk_playlists")
         val file = File(app.filesDir, "livetv/kk_channels.json")
         KkLiveChannels.save = { text -> file.parentFile?.mkdirs(); file.writeText(text) }
         KkLiveChannels.load = { file.takeIf { it.exists() }?.readText() }
@@ -107,8 +134,8 @@ object KkLiveServer {
             val path = session.uri.orEmpty()
             return when {
                 path == com.nuvio.app.features.livetv.KkCableLineup.PLAYLIST_PATH -> {
-                    val body = runBlocking {
-                        withTimeoutOrNull(40_000) { runCatching { com.nuvio.app.features.livetv.KkCableLineup.playlist() }.getOrNull() }
+                    val body = KkLiveServer.cachedPlaylist("cable", 60_000) {
+                        runCatching { com.nuvio.app.features.livetv.KkCableLineup.playlist() }.getOrNull()
                     }
                     if (body == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "Try again shortly")
                     else newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)
@@ -127,8 +154,8 @@ object KkLiveServer {
                 path == "/kk/addon.m3u" -> {
                     // A channel list picked from an add-on (e.g. PenguPlay "US TV RAW"), as its own playlist.
                     val code = session.parameters["l"]?.firstOrNull().orEmpty()
-                    val body = runBlocking {
-                        withTimeoutOrNull(120_000) { runCatching { KkLiveChannels.addonPlaylist(code) }.getOrNull() }
+                    val body = KkLiveServer.cachedPlaylist("addon-$code", 80_000) {
+                        runCatching { KkLiveChannels.addonPlaylist(code) }.getOrNull()
                     }
                     if (body == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "That add-on's channel list isn't available right now")
                     else newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)

@@ -48,6 +48,13 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.14" to listOf(
+            "Faster links: movie and episode links are found and tested while you look at the title page, so they're ready when you press Play.",
+            "Lite mode in Settings > Advanced turns off trailers and animations for a faster app.",
+            "Live TV: add channel lists from your add-ons (like PenguPlay's US TV RAW) under Add a playlist > From an add-on.",
+            "Music plays the explicit (uncut) version of songs when YouTube Music has one.",
+            "Music Party: scanning the party QR code now opens the guest page.",
+        ),
         "0.9.13" to listOf(
             "Movies and shows: links are tested in the background, and the ones that work get a ⚡ Working tag with their speed.",
             "The best six working links, plus cached torrents (⚡ Cached), sit at the top of every movie and episode source list.",

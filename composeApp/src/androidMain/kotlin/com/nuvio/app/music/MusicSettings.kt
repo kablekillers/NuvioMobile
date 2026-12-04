@@ -59,6 +59,7 @@ object MusicSettings {
     private const val KEY_DOWNLOAD_QUALITY = "download_quality"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_PREFER_ADDON_SOURCES = "prefer_addon_sources"
+    private const val KEY_PREFER_EXPLICIT = "prefer_explicit"
 
     private var prefs: SharedPreferences? = null
 
@@ -91,6 +92,10 @@ object MusicSettings {
     private val _preferAddonSources = MutableStateFlow(false)
     val preferAddonSources: StateFlow<Boolean> = _preferAddonSources.asStateFlow()
 
+    /** Play the explicit (uncut) version of a song when YouTube Music has one. On by default. */
+    private val _preferExplicit = MutableStateFlow(true)
+    val preferExplicit: StateFlow<Boolean> = _preferExplicit.asStateFlow()
+
     @Synchronized
     fun init(context: Context) {
         if (prefs != null) return
@@ -112,6 +117,12 @@ object MusicSettings {
         }.getOrDefault(MusicAudioQuality.HIGH)
         _wifiOnlyDownloads.value = store.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         _preferAddonSources.value = store.getBoolean(KEY_PREFER_ADDON_SOURCES, false)
+        _preferExplicit.value = store.getBoolean(KEY_PREFER_EXPLICIT, true)
+    }
+
+    fun setPreferExplicit(value: Boolean) {
+        _preferExplicit.value = value
+        edit { putBoolean(KEY_PREFER_EXPLICIT, value) }
     }
 
     fun setAudioQuality(value: MusicAudioQuality) {

@@ -754,8 +754,11 @@ object MusicPlayer {
      * The addon search runs beside the YouTube lookup and only gets a short window: if it has not
      * found a confident match by then, YouTube starts as usual. Setting is off by default.
      */
-    private suspend fun resolveTrackStream(song: Song): Result<ResolvedMusicStream> =
+    private suspend fun resolveTrackStream(original: Song): Result<ResolvedMusicStream> =
         withContext(Dispatchers.IO) {
+            // Play the explicit (uncut) version when YouTube Music has one.
+            val playId = MusicExplicitPreference.playableId(original)
+            val song = if (playId == original.videoId) original else original.copy(videoId = playId)
             if (!MusicSettings.preferAddonSources.value ||
                 song.isVideo ||
                 MusicAddonRegistry.isAddonTrack(song.videoId)
@@ -857,7 +860,7 @@ object MusicPlayer {
         if (MusicStreamResolver.cached(next.videoId) != null) return
         prefetchJob?.cancel()
         prefetchJob = scope.launch(Dispatchers.IO) {
-            runCatching { MusicStreamResolver.resolve(next.videoId) }
+            runCatching { MusicStreamResolver.resolve(MusicExplicitPreference.playableId(next)) }
         }
     }
 

@@ -103,6 +103,7 @@ internal fun MusicSettingsScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     val audioQuality by MusicSettings.audioQuality.collectAsState()
     val autoplay by MusicSettings.autoplay.collectAsState()
+    val preferExplicit by MusicSettings.preferExplicit.collectAsState()
     val skipSilence by MusicSettings.skipSilence.collectAsState()
     val playbackSpeed by MusicSettings.playbackSpeed.collectAsState()
     val fadeSeconds by MusicSettings.fadeSeconds.collectAsState()
@@ -204,6 +205,15 @@ internal fun MusicSettingsScreen(onClose: () -> Unit) {
                         options = listOf(stringResource(Res.string.compose_action_off), stringResource(Res.string.compose_action_on)),
                         selectedIndex = if (autoplay) 1 else 0,
                         onSelect = { MusicPlayer.setAutoplay(it == 1) }
+                    )
+                }
+                item(key = "prefer-explicit") {
+                    SettingsSelector(
+                        title = "Explicit versions",
+                        detail = "Play the uncut (explicit) version of a song when YouTube Music has one, instead of the clean edit.",
+                        options = listOf(stringResource(Res.string.compose_action_off), stringResource(Res.string.compose_action_on)),
+                        selectedIndex = if (preferExplicit) 1 else 0,
+                        onSelect = { MusicSettings.setPreferExplicit(it == 1) }
                     )
                 }
                 item(key = "track-transition") {

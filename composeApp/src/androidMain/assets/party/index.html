@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kable Killers Party</title>
+<style>
+  :root { --bg:#0b0a09; --card:#171513; --line:#2a2622; --text:#f4efe8; --muted:#a39a8f; --gold:#e3b341; --red:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { padding:18px 16px 8px; }
+  h1 { margin:0; font-size:22px; letter-spacing:-.3px; }
+  .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  main { padding:0 16px 40px; max-width:640px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-top:14px; }
+  .now { display:flex; gap:14px; align-items:center; }
+  .now img { width:84px; height:84px; border-radius:12px; object-fit:cover; background:#222; }
+  .title { font-weight:700; font-size:16px; }
+  .artist { color:var(--muted); font-size:13px; margin-top:2px; }
+  .bar { height:4px; background:#2a2622; border-radius:4px; margin-top:10px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--gold); width:0; transition:width .9s linear; }
+  button { background:var(--gold); color:#1a1408; border:0; border-radius:999px; padding:9px 14px; font-weight:700; font-size:14px; }
+  button.ghost { background:transparent; color:var(--gold); border:1px solid var(--gold); }
+  button:disabled { opacity:.45; }
+  input { width:100%; background:#100f0d; color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:16px; }
+  .row { display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .row img { width:48px; height:48px; border-radius:8px; object-fit:cover; background:#222; flex:none; }
+  .row .meta { flex:1; min-width:0; }
+  .row .t { font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .a { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .label { color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; margin-bottom:6px; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#2a2622; color:var(--text); padding:10px 16px; border-radius:999px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.on { opacity:1; }
+  .note { color:var(--muted); font-size:13px; }
+  .locked { color:var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎉 Kable Killers Party</h1>
+  <div class="sub" id="device">Connecting…</div>
+</header>
+<main>
+  <div class="card">
+    <div class="label">Now playing</div>
+    <div class="now">
+      <img id="nowArt" alt="">
+      <div style="flex:1;min-width:0">
+        <div class="title" id="nowTitle">Nothing playing yet</div>
+        <div class="artist" id="nowArtist"></div>
+        <div class="bar"><div id="progress"></div></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px">
+      <button class="ghost" id="voteBtn">Vote to skip</button>
+      <span class="note" id="voteNote"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Add a song</div>
+    <input id="name" placeholder="Your name (optional)" maxlength="24" style="margin-bottom:10px">
+    <input id="q" placeholder="Search songs or artists" enterkeyhint="search">
+    <div class="note" id="status" style="margin-top:8px"></div>
+    <div id="results" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Up next</div>
+    <div id="queue"><div class="note">The queue is empty.</div></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  var base = location.pathname.replace(/\/+$/, "");
+  var guestId = localStorage.getItem("kkPartyGuest");
+  if (!guestId) { guestId = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("kkPartyGuest", guestId); }
+  var nameInput = document.getElementById("name");
+  nameInput.value = localStorage.getItem("kkPartyName") || "";
+  nameInput.addEventListener("change", function () { localStorage.setItem("kkPartyName", nameInput.value.trim()); });
+  var locked = false;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove("on"); }, 2200); }
+  function api(path, body) {
+    var opts = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+    var sep = path.indexOf("?") >= 0 ? "&" : "?";
+    return fetch(base + "/" + path + (body ? "" : sep + "guestId=" + encodeURIComponent(guestId)), opts).then(function (r) { return r.json(); });
+  }
+  function row(song, action) {
+    return '<div class="row"><img src="' + esc(song.thumb) + '" alt=""><div class="meta"><div class="t">' + esc(song.title) +
+      '</div><div class="a">' + esc(song.artist) + (song.addedBy ? " · added by " + esc(song.addedBy) : "") + "</div></div>" + (action || "") + "</div>";
+  }
+
+  function refresh() {
+    api("api/state").then(function (s) {
+      locked = !!s.locked;
+      $("device").innerHTML = "Playing on " + esc(s.device) + (locked ? ' · <span class="locked">adding is locked</span>' : s.requireApproval ? " · the host approves songs" : "");
+      var now = s.now;
+      $("nowTitle").textContent = now ? now.title : "Nothing playing yet";
+      $("nowArtist").textContent = now ? now.artist : "";
+      $("nowArt").src = now && now.thumb ? now.thumb : "";
+      $("progress").style.width = s.durationMs > 0 ? Math.min(100, s.positionMs * 100 / s.durationMs) + "%" : "0";
+      $("voteBtn").disabled = !now || s.voted;
+      $("voteNote").textContent = now ? s.skipVotes + " of " + s.skipVotesNeeded + " votes" : "";
+      var q = s.queue || [];
+      $("queue").innerHTML = q.length ? q.map(function (song) {
+        return row(song, song.mine ? '<button class="ghost" data-remove="' + esc(song.videoId) + '">Remove</button>' : "");
+      }).join("") : '<div class="note">The queue is empty.</div>';
+    }).catch(function () { $("device").textContent = "Can't reach the party. Make sure you're on the same Wi-Fi."; });
+  }
+
+  var searchTimer;
+  $("q").addEventListener("input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(search, 450); });
+  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") { clearTimeout(searchTimer); search(); } });
+  function search() {
+    var q = $("q").value.trim();
+    if (!q) { $("results").innerHTML = ""; $("status").textContent = ""; return; }
+    $("status").textContent = "Searching…";
+    api("api/search?q=" + encodeURIComponent(q)).then(function (r) {
+      var songs = r.songs || [];
+      $("status").textContent = songs.length ? "" : "No songs found.";
+      $("results").innerHTML = songs.map(function (song) { return row(song, '<button data-add="' + esc(song.videoId) + '">Add</button>'); }).join("");
+    }).catch(function () { $("status").textContent = "Search failed. Try again."; });
+  }
+
+  document.addEventListener("click", function (e) {
+    var add = e.target.getAttribute && e.target.getAttribute("data-add");
+    var remove = e.target.getAttribute && e.target.getAttribute("data-remove");
+    if (add) {
+      if (locked) { toast("The host locked adding songs"); return; }
+      e.target.disabled = true;
+      api("api/add", { videoId: add, guestId: guestId, name: nameInput.value.trim() }).then(function (r) {
+        var msg = { added: "Added to the queue", started: "Playing now", pending: "Sent to the host for approval", duplicate: "Already in the queue", locked: "The host locked adding songs", unknown: "Search again and retry", timeout: "The host didn't answer — try again" }[r.status] || "Couldn't add that song";
+        toast(msg); refresh();
+      }).catch(function () { toast("Couldn't add that song"); e.target.disabled = false; });
+    } else if (remove) {
+      api("api/remove", { videoId: remove, guestId: guestId }).then(function (r) { toast(r.ok ? "Removed" : "Can't remove that one now"); refresh(); });
+    }
+  });
+  $("voteBtn").addEventListener("click", function () {
+    api("api/vote", { guestId: guestId }).then(function (r) {
+      toast(r.status === "skipped" ? "Skipped!" : r.status === "already" ? "You already voted" : "Vote counted (" + r.votes + " of " + r.needed + ")");
+      refresh();
+    });
+  });
+
+  refresh();
+  setInterval(refresh, 3000);
+})();
+</script>
+</body>
+</html>

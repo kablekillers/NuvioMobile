@@ -1,9 +1,9 @@
-name: Kable Killers Mobile 0.9.14 Stable Release
+name: Kable Killers Mobile 0.9.15 Stable Release
 
 on:
   push:
     branches:
-      - release-0.9.14
+      - release-0.9.15
 
 permissions:
   contents: write
@@ -150,7 +150,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.9.14
+          tag=v0.9.15
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $tag already exists; refusing overwrite"
             exit 1
@@ -161,8 +161,8 @@ jobs:
           test "${#artifacts[@]}" -eq 4
           (cd dist && sha256sum -c SHA256SUMS.txt)
           mkdir -p "$RUNNER_TEMP/previous-release"
-          gh release download "v0.9.13" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Kable-Killers-Mobile-v0.9.13-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
+          gh release download "v0.9.14" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Kable-Killers-Mobile-v0.9.14-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
           reference=$("$build_tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-release/"*.apk |
             awk '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u | head -1)
           test -n "$reference"
@@ -175,23 +175,19 @@ jobs:
             test "$cert" = "$reference"
             "$build_tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/final-badging.txt"
             grep -Fq "name='com.kablekillers.mobile'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionCode='179'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionName='0.9.14'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionCode='180'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionName='0.9.15'" "$RUNNER_TEMP/final-badging.txt"
             if grep -q '^application-debuggable' "$RUNNER_TEMP/final-badging.txt"; then exit 1; fi
           done
           cat > dist/RELEASE_NOTES.md <<'NOTES'
-          - Faster links: movie and episode links are found and tested while you read the title page; slow add-ons no longer hold things up
-          - Links matched to your connection; one-tap play and next-episode preloading on by default
-          - Lite mode (Settings > Advanced) for a faster, simpler look
-          - Live TV: add channel lists from your add-ons (like PenguPlay US TV RAW) as their own playlists
-          - Live TV playlists load instantly from a saved copy (no more 0 channels / "took too long")
-          - Music: plays the explicit (uncut) version of songs when available
-          - Music Party: scanning the party QR now opens the guest page
-          - Includes previous 0.9.13 features
+          - Sports Hub and Live TV now search Plavio TV (PlavioLive): its list for each sport, its live-now lists and its sports channels
+          - Live TV guide adds Plavio's SportsFree channels and Pluto TV channels
+          - Channel Sources search Plavio's channel lists too
+          - Includes previous 0.9.14 features
           NOTES
           gh release create "$tag" "${artifacts[@]}" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Kable Killers Mobile 0.9.14" \
+            --title "Kable Killers Mobile 0.9.15" \
             --notes-file dist/RELEASE_NOTES.md
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease |
             jq -e --argjson count 5 '.isDraft and (.isPrerelease | not) and ((.assets | length) == $count) and all(.assets[]; .size > 0)'

@@ -165,6 +165,11 @@ object KkLiveChannels {
             // ~190 groups: only its clean channel lists, not the PPV / fixture groups.
             com.nuvio.app.features.sports.SportsAddonCatalogs.penguChannelLists
                 .mapNotNull { id -> manifest.catalogs.firstOrNull { it.id == id } }
+        } else if (com.nuvio.app.features.sports.SportsAddonCatalogs.isPlavio(manifest) &&
+            com.nuvio.app.features.sports.SportsAddonCatalogs.plavioChannelLists(manifest).isNotEmpty()
+        ) {
+            // Plavio: its channel lists (SportsFree, Pluto TV groups), not its game fixture lists.
+            com.nuvio.app.features.sports.SportsAddonCatalogs.plavioChannelLists(manifest)
         } else manifest.catalogs.filter { catalog ->
             catalog.type.lowercase() in liveTypes &&
                 !notChannels.containsMatchIn("${catalog.id} ${catalog.name}") &&
@@ -210,7 +215,9 @@ object KkLiveChannels {
                 async {
                     val catalogText = "${catalog.id} ${catalog.name}"
                     if (otherCountry.containsMatchIn(catalog.name) && !usLabel.containsMatchIn(catalog.name)) return@async emptyList()
-                    val catalogIsUs = usLabel.containsMatchIn(catalogText)
+                    val catalogIsUs = usLabel.containsMatchIn(catalogText) ||
+                        (com.nuvio.app.features.sports.SportsAddonCatalogs.isPlavio(manifest) &&
+                            com.nuvio.app.features.sports.SportsAddonCatalogs.isPlavioUsList(catalog))
                     val genreExtra = catalog.extra.firstOrNull { it.name == "genre" }
                     val usGenres = genreExtra?.options.orEmpty().filter { usLabel.containsMatchIn(it) && !otherCountry.containsMatchIn(it) }
                     // Lists split by country: only the US ones. Split by kind (News, Sports…): each one.
@@ -394,7 +401,13 @@ object KkLiveChannels {
     private suspend fun searchSources(name: String, test: (String) -> Boolean): List<KkChannelSource> = coroutineScope {
         val jobs: List<kotlinx.coroutines.Deferred<List<KkChannelSource>>> = AddonRepository.uiState.value.addons.filter { it.isActive }.flatMap { addon ->
             val manifest = addon.manifest ?: return@flatMap emptyList<kotlinx.coroutines.Deferred<List<KkChannelSource>>>()
-            manifest.catalogs.filter { catalog ->
+            val plavio = com.nuvio.app.features.sports.SportsAddonCatalogs.isPlavio(manifest)
+            val searchable = if (plavio) {
+                // Plavio's first lists are games, not channels: search its channel lists.
+                com.nuvio.app.features.sports.SportsAddonCatalogs.plavioChannelLists(manifest)
+                    .sortedBy { if (com.nuvio.app.features.sports.SportsAddonCatalogs.isPlavioUsList(it)) 1 else 0 }
+            } else manifest.catalogs
+            searchable.filter { catalog ->
                 catalog.type.lowercase() in liveTypes &&
                     catalog.extra.any { it.name == "search" } &&
                     catalog.extra.none { it.isRequired && it.name !in setOf("search", "skip") } &&

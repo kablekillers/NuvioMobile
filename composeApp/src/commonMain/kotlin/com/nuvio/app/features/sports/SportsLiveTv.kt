@@ -128,6 +128,11 @@ internal object SportsLiveTv {
             val ids = if (label === eventLabel) SportsAddonCatalogs.penguEventLists
                 else SportsAddonCatalogs.penguChannelLists.take(2)
             ids.mapNotNull { id -> manifest.catalogs.firstOrNull { it.id == id } }
+        } else if (SportsAddonCatalogs.isPlavio(manifest) &&
+            (SportsAddonCatalogs.plavioEventLists(manifest) + SportsAddonCatalogs.plavioSportsChannelLists(manifest)).isNotEmpty()
+        ) {
+            if (label === eventLabel) SportsAddonCatalogs.plavioEventLists(manifest)
+            else SportsAddonCatalogs.plavioSportsChannelLists(manifest)
         } else manifest.catalogs.filter { catalog ->
             val text = "${catalog.id} ${catalog.name}"
             catalog.type in liveTypes && !replayLabel.containsMatchIn(text) && label.containsMatchIn(text) &&

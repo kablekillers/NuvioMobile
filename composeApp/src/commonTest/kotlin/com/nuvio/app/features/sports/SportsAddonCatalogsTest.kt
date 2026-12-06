@@ -27,6 +27,26 @@ class SportsAddonCatalogsTest {
     }
 
     @Test
+    fun plavioUsesOnlyTheSportsListsAndLiveNow() {
+        fun c(id: String, name: String) = AddonCatalog("tv", id, name)
+        val nfl = c("plaviohd-live-american-football", "American Football")
+        val liveNow = c("plaviohd-live-tv", "Live Now")
+        val channels = c("plaviohd-live-sportsfree-channels", "SportsFree Channels")
+        val plutoNews = c("plaviohd-live-pluto-news", "Pluto TV News")
+        val plavio = addon(
+            "community.plaviohd.private", "PlavioLive",
+            liveNow, c("plaviohd-cricket", "Cricket"), nfl, c("plaviohd-live-basketball", "Basketball"),
+            channels, plutoNews,
+        )
+        assertTrue(SportsAddonCatalogs.isPlavio(plavio))
+        val routes = SportsAddonCatalogs.routes(plavio, SportsLeague.NFL)
+        assertTrue(nfl in routes && liveNow in routes && channels in routes)
+        assertTrue(plutoNews !in routes && routes.none { it.id == "plaviohd-cricket" || it.id == "plaviohd-live-basketball" })
+        assertEquals(listOf(channels, plutoNews), SportsAddonCatalogs.plavioChannelLists(plavio))
+        assertTrue(SportsAddonCatalogs.isPlavioUsList(plutoNews))
+    }
+
+    @Test
     fun separatesLiveAndReplayCatalogsAndExcludesMovies() {
         val live = AddonCatalog("sports", "live", "Live")
         val replay = AddonCatalog("sports", "nba-replays", "NBA Replays")

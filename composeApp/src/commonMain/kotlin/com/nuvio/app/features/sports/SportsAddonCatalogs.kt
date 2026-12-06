@@ -75,6 +75,61 @@ object SportsAddonCatalogs {
     /** PenguPlay's lists of games happening now / soon. */
     val penguEventLists = listOf("pp-live-live-now", "pp-live-upcoming")
 
+    /**
+     * Plavio (PlavioLive / Plavio TV, catalog IDs "plaviohd-…") lists ~40 groups: per-sport
+     * fixture lists, source lists (Live Now, SportsBite, SportsFree…), and Pluto TV channel groups.
+     * Only the sport's list, its live-now source lists and its sports channel lists are searched.
+     */
+    fun isPlavio(addon: AddonManifest): Boolean =
+        "plavio" in (addon.id + " " + addon.name).lowercase().filter(Char::isLetterOrDigit) &&
+            addon.catalogs.any { plavioKey(it.id) != it.id.lowercase() }
+
+    /** "plaviohd-live-basketball" -> "live-basketball". */
+    private fun plavioKey(id: String) = id.lowercase().replace(Regex("^plavio[a-z0-9]*-"), "")
+
+    private val plavioEventKeys = listOf("live-tv", "live-plaviotv", "live-sportsfree", "live-sports", "live-roxie", "live-ksportslive")
+    private val plavioSportsChannelKeys = listOf("live-sportsfree-channels", "live-pluto-sports")
+
+    private fun plavioCatalogs(addon: AddonManifest, keys: List<String>): List<AddonCatalog> =
+        keys.mapNotNull { key -> addon.catalogs.firstOrNull { plavioKey(it.id) == key } }
+
+    private fun plavioRoutes(addon: AddonManifest, league: SportsLeague, replays: Boolean): List<AddonCatalog>? {
+        if (replays) return emptyList()
+        val sportKeys = when (league.catalogSport) {
+            "american_football" -> listOf("live-american-football")
+            "basketball" -> listOf("live-basketball")
+            "baseball" -> listOf("live-baseball")
+            "hockey" -> listOf("live-hockey")
+            "football" -> listOf("football", "live-football")
+            "tennis" -> listOf("live-tennis", "tennis")
+            "golf" -> listOf("live-golf")
+            "motor_sports" -> listOf("live-motor-sports")
+            "fight" -> listOf("live-fight")
+            "rugby" -> listOf("live-rugby")
+            "afl" -> listOf("live-afl")
+            "darts" -> listOf("live-darts")
+            "billiards" -> listOf("live-billiards")
+            "cricket" -> listOf("cricket", "live-cricket", "live-streamz")
+            else -> emptyList()
+        }
+        val routes = plavioCatalogs(addon, sportKeys + plavioEventKeys + plavioSportsChannelKeys)
+        // Unknown layout (the add-on changed its lists): fall back to the general rules.
+        return routes.ifEmpty { null }
+    }
+
+    /** Plavio's channel lists for the Live TV guide (SportsFree channels and its Pluto TV groups). */
+    fun plavioChannelLists(addon: AddonManifest): List<AddonCatalog> =
+        addon.catalogs.filter { val key = plavioKey(it.id); key == "live-sportsfree-channels" || key == "live-pluto" || key.startsWith("live-pluto-") }
+
+    /** Plavio's sports channel lists (matched to games by network). */
+    fun plavioSportsChannelLists(addon: AddonManifest): List<AddonCatalog> = plavioCatalogs(addon, plavioSportsChannelKeys)
+
+    /** Plavio's lists of games happening now. */
+    fun plavioEventLists(addon: AddonManifest): List<AddonCatalog> = plavioCatalogs(addon, plavioEventKeys)
+
+    /** Plavio's Pluto TV groups are US channels. */
+    fun isPlavioUsList(catalog: AddonCatalog): Boolean = plavioKey(catalog.id).startsWith("live-pluto")
+
     /** Channel lists too big to read whole: searched by the game's networks instead. */
     internal fun prefersSearch(catalog: AddonCatalog): Boolean =
         catalog.id == PENGU_CHANNELS && catalog.extra.any { it.name == "search" }
@@ -86,6 +141,7 @@ object SportsAddonCatalogs {
         expanded: Boolean = league.androidOnly,
     ): List<AddonCatalog> {
         if (providerId(addon) == PENGUPLAY) return penguPlayRoutes(addon, league, replays)
+        if (isPlavio(addon)) plavioRoutes(addon, league, replays)?.let { return it }
         val routed = if (expanded) expandedRoutes(addon, league, replays) else curatedRoutes(addon, league, replays)
         return (routed + channelAndHighlightCatalogs(addon, league, replays)).distinct()
     }

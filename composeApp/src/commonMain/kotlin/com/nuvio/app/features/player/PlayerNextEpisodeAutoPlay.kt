@@ -261,7 +261,21 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
 
                 if (!autoSelectTriggered && !state.isAnyLoading) {
                     if (allStreams.isNotEmpty()) {
-                        val candidate = trySelectStream(allStreams)
+                        var candidate = trySelectStream(allStreams)
+                        // Best tested link: give the background link tests up to 12 s to finish.
+                        if (effectiveMode == StreamAutoPlayMode.BEST_TESTED) {
+                            com.nuvio.app.features.streams.VodLinkChecker.check(allStreams)
+                            var waited = 0
+                            while (waited < 12_000 && (candidate == null ||
+                                    !com.nuvio.app.features.streams.BestLinkPicker.isStrong(
+                                        com.nuvio.app.features.streams.BestLinkPicker.liveFacts(candidate),
+                                    )) && (com.nuvio.app.features.streams.VodLinkChecker.isBusy() || waited < 1_000)
+                            ) {
+                                kotlinx.coroutines.delay(400)
+                                waited += 400
+                                candidate = trySelectStream(allStreams)
+                            }
+                        }
                         if (candidate != null) {
                             selectStream(candidate)
                         }

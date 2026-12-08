@@ -136,6 +136,10 @@ object StreamAutoPlaySelector {
         val matchingStreams = when (mode) {
             StreamAutoPlayMode.MANUAL -> emptyList()
             StreamAutoPlayMode.FIRST_STREAM -> candidateStreams
+            // Only links that passed the test (or are cached), best first; nothing else is auto-played.
+            StreamAutoPlayMode.BEST_TESTED -> BestLinkPicker.order(
+                candidateStreams.filter { it.isAutoPlayable(debridEnabled, activeResolverProviderId) },
+            )
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
 

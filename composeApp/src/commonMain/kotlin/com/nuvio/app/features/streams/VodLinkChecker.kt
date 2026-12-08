@@ -85,8 +85,7 @@ internal object VodLinkChecker {
      * The quality a link can really deliver here: its advertised size only if both its own speed
      * and the connection keep up; otherwise the best lower size they can keep up with.
      */
-    fun effectiveHeight(stream: StreamItem): Int {
-        val advertised = advertisedHeight(label(stream))
+    fun effectiveHeight(stream: StreamItem, advertised: Int = advertisedHeight(label(stream))): Int {
         if (advertised == 0) return 0
         val own = probe(stream)?.takeIf { it.state == LiveProbeState.Verified }?.mbps
         val connection = connectionMbps()
@@ -118,7 +117,11 @@ internal object VodLinkChecker {
             .mapNotNull { s -> urlOf(s)?.let { url -> Triple(key(url, sanitizePlaybackHeaders(s.behaviorHints.proxyHeaders?.request)), url, s) } }
             .distinctBy { it.first }
             .filter { (k, _, _) -> results[k]?.let { time - it.second > TTL_MILLIS } ?: true }
-            .sortedByDescending { advertisedHeight(label(it.third)) }
+            .sortedWith(
+                // "Best tested link" auto-play wants 1080p: test those first, then 4K, then the rest.
+                if (preferFullHd()) compareByDescending { fullHdFirst(it.third) }
+                else compareByDescending { advertisedHeight(label(it.third)) },
+            )
             .take(PER_LIST)
         if (fresh.isEmpty()) return
         synchronized(queue) {
@@ -131,6 +134,21 @@ internal object VodLinkChecker {
             if (worker?.isActive != true) worker = scope.launch { drain() }
         }
     }
+
+    private fun preferFullHd() = runCatching {
+        com.nuvio.app.features.player.PlayerSettingsRepository.uiState.value.streamAutoPlayMode == StreamAutoPlayMode.BEST_TESTED
+    }.getOrDefault(false)
+
+    private fun fullHdFirst(stream: StreamItem): Int = when (StreamSourceMerger.resolutionTier(stream)) {
+        3 -> 5 // 1080p
+        5, 4 -> 4 // 4K, 1440p
+        2 -> 3 // 720p
+        0 -> 2
+        else -> 1
+    }
+
+    /** Tests still queued or running. */
+    fun isBusy(): Boolean = synchronized(queue) { queue.isNotEmpty() || worker?.isActive == true }
 
     /** One worker: six tests at a time until the queue is empty. */
     private suspend fun drain() {

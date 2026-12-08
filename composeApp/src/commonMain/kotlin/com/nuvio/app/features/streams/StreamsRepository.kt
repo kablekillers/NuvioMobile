@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 object StreamsRepository {
+    /** Longest "Best tested link" waits for a link to pass its test before showing the list. */
+    private val BEST_TESTED_DEADLINE = kotlin.time.Duration.parse("15s")
     private val log = Logger.withTag("StreamsRepo")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _uiState = MutableStateFlow(StreamsUiState())
@@ -338,6 +340,15 @@ object StreamsRepository {
                     }
                 }
 
+                if (autoPlayMode == StreamAutoPlayMode.BEST_TESTED) {
+                    // Best tested link: start right away only on a clearly good tested 1080p link;
+                    // otherwise the tester loop below decides once the tests are in.
+                    val evaluation = evaluateAutoPlay()
+                    val pick = evaluation.stream
+                    if (pick != null && BestLinkPicker.isStrong(BestLinkPicker.liveFacts(pick))) settleAutoPlay(evaluation)
+                    return
+                }
+
                 val earlyEvaluation = when {
                     timeoutElapsed -> evaluateAutoPlay()
                     persistedBingeGroup != null -> evaluateAutoPlay(bingeGroupOnly = true)
@@ -391,7 +402,36 @@ object StreamsRepository {
 
             updateAutoPlayAfterStreamsChanged()
 
-            val timeoutJob = if (isDirectAutoPlayFlow) {
+            val bestTestedJob = if (isDirectAutoPlayFlow && autoPlayMode == StreamAutoPlayMode.BEST_TESTED) {
+                launch {
+                    // Waits for the background link tests (1080p links are tested first), then plays
+                    // the best link that passed. Nothing passed: the list is shown instead.
+                    val started = kotlin.time.TimeSource.Monotonic.markNow()
+                    var quietSince: kotlin.time.Duration? = null
+                    while (!autoSelectTriggered) {
+                        delay(400)
+                        val elapsed = started.elapsedNow()
+                        val evaluation = evaluateAutoPlay()
+                        val pick = evaluation.stream
+                        if (pick != null && BestLinkPicker.isStrong(BestLinkPicker.liveFacts(pick))) {
+                            settleAutoPlay(evaluation)
+                            break
+                        }
+                        val idle = _uiState.value.groups.areAutoPlaySourcesLoaded(
+                            source = playerSettings.streamAutoPlaySource,
+                            installedAddonIds = installedAddonIds,
+                        ) && !VodLinkChecker.isBusy()
+                        quietSince = if (idle) quietSince ?: elapsed else null
+                        val settledDown = quietSince != null && elapsed - quietSince >= kotlin.time.Duration.parse("1s")
+                        if (settledDown || elapsed >= BEST_TESTED_DEADLINE) {
+                            settleAutoPlay(evaluation)
+                            break
+                        }
+                    }
+                }
+            } else null
+
+            val timeoutJob = if (isDirectAutoPlayFlow && autoPlayMode != StreamAutoPlayMode.BEST_TESTED) {
                 val timeoutSeconds = playerSettings.streamAutoPlayTimeoutSeconds
                 val isUnlimitedTimeout = timeoutSeconds == Int.MAX_VALUE
                 // Timeout semantics:
@@ -444,6 +484,7 @@ object StreamsRepository {
                     }
 
                     is StreamLoadCompletion.PluginScraper -> {
+                        if (!LiveLinkChecker.appliesTo(type) && completion.streams.isNotEmpty()) VodLinkChecker.check(completion.streams)
                         val remaining = (pluginRemainingByAddonId[completion.addonId] ?: 1) - 1
                         pluginRemainingByAddonId[completion.addonId] = remaining.coerceAtLeast(0)
                         if (!completion.error.isNullOrBlank() && pluginFirstErrorByAddonId[completion.addonId].isNullOrBlank()) {
@@ -517,7 +558,9 @@ object StreamsRepository {
                 }
             }
 
-            if (isDirectAutoPlayFlow && !autoSelectTriggered) {
+            // Best tested link: every source answered, but the link tests may still be running;
+            // the tester loop settles once they're in.
+            if (isDirectAutoPlayFlow && !autoSelectTriggered && bestTestedJob == null) {
                 settleAutoPlay(evaluateAutoPlay())
             }
             timeoutJob?.cancel()

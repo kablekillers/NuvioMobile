@@ -130,6 +130,18 @@ internal fun PlaybackStreamSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Auto-play best tested link",
+                    description = "When you tap Play, test the links and start the fastest working 1080p one. Never plays an untested link; if none pass you pick from the list.",
+                    checked = settings.streamAutoPlayMode == StreamAutoPlayMode.BEST_TESTED,
+                    isTablet = isTablet,
+                    onCheckedChange = { on ->
+                        PlayerSettingsRepository.setStreamAutoPlayMode(
+                            if (on) StreamAutoPlayMode.BEST_TESTED else StreamAutoPlayMode.MANUAL,
+                        )
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_stream_selection_mode),
                     description = stringResource(settings.streamAutoPlayMode.labelRes),

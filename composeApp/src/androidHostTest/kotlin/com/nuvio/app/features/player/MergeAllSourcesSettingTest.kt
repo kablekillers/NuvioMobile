@@ -30,6 +30,15 @@ class MergeAllSourcesSettingTest {
     }
 
     @Test
+    fun bestTestedLinkAutoPlayIsOnByDefault() {
+        PlayerSettingsRepository.ensureLoaded()
+        assertEquals(
+            com.nuvio.app.features.streams.StreamAutoPlayMode.BEST_TESTED,
+            PlayerSettingsRepository.uiState.value.streamAutoPlayMode,
+        )
+    }
+
+    @Test
     fun offByDefaultSurvivesReloadAndTravelsWithProfileOneSettings() {
         PlayerSettingsRepository.ensureLoaded()
         assertEquals(false, PlayerSettingsRepository.uiState.value.mergeAllSources)

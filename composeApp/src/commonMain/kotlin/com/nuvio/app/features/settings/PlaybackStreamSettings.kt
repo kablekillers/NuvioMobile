@@ -105,6 +105,14 @@ internal fun PlaybackStreamSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setStreamReuseLastLinkEnabled,
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Merge all sources",
+                    description = "Show every add-on's and plugin's links for a movie or episode in one list: duplicates removed, cached links first, then the sharpest and biggest.",
+                    checked = settings.mergeAllSources,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setMergeAllSources,
+                )
                 if (settings.streamReuseLastLinkEnabled) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(

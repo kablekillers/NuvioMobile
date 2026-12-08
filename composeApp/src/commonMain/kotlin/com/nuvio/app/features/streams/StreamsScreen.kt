@@ -204,6 +204,10 @@ fun StreamsScreen(
     LaunchedEffect(uiState.groups, storedProgress?.providerAddonId, preferredFilterApplied) {
         if (preferredFilterApplied) return@LaunchedEffect
         val preferredAddonId = storedProgress?.providerAddonId ?: return@LaunchedEffect
+        // Merged list: stay on "All sources" instead of jumping to the add-on used last time.
+        if (PlayerSettingsRepository.uiState.value.mergeAllSources &&
+            !LiveLinkChecker.appliesTo(StreamsRepository.activeType)
+        ) return@LaunchedEffect
         if (uiState.groups.any { it.addonId == preferredAddonId }) {
             StreamsRepository.selectFilter(preferredAddonId)
             preferredFilterApplied = true
@@ -738,6 +742,22 @@ internal fun StreamList(
                 .sortedByDescending { group -> if (group.streams.any { LinkMemory.score(memoryId, memoryTitle, it.addonName, it.streamLabel) >= 2 }) 1 else 0 },
         )
     }
+    // "Merge all sources" (Settings > Playback): movies and episodes show every add-on's and
+    // plugin's links in one list, duplicates removed, cached / sharpest / biggest first.
+    val playerSettings by remember {
+        com.nuvio.app.features.player.PlayerSettingsRepository.ensureLoaded()
+        com.nuvio.app.features.player.PlayerSettingsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val mergeSources = playerSettings.mergeAllSources && !liveCheck && uiState.selectedFilter == null
+    @Suppress("NAME_SHADOWING")
+    val uiState = if (!mergeSources) uiState else {
+        val merged = StreamSourceMerger.mergeGroups(uiState.groups)
+        // Remember what works: links that played here before still go to the top.
+        val ordered = LinkMemory.viewing?.let { (memoryId, memoryTitle) ->
+            merged.copy(streams = merged.streams.sortedByDescending { LinkMemory.score(memoryId, memoryTitle, it.addonName, it.streamLabel) })
+        } ?: merged
+        uiState.copy(groups = if (ordered.streams.isEmpty() && !ordered.isLoading) emptyList() else listOf(ordered))
+    }
     val filteredGroups = uiState.filteredGroups
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
@@ -859,6 +879,7 @@ internal fun StreamList(
                         sectionKey = streamSectionRenderKey(groupIndex = groupIndex, group = group),
                         group = group,
                         showHeader = uiState.selectedFilter == null,
+                        flat = mergeSources,
                         debridEnabled = debridEnabled,
                         appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                         showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
@@ -891,6 +912,8 @@ private fun LazyListScope.streamSection(
     group: AddonStreamGroup,
     showHeader: Boolean,
     debridEnabled: Boolean,
+    /** Merged list: one run of links (no per-source headers), each card labelled with its source. */
+    flat: Boolean = false,
     appendInstantServiceToDefaultName: Boolean,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
@@ -914,10 +937,10 @@ private fun LazyListScope.streamSection(
         }
     }
 
-    val streamsBySource = group.streams.groupBy { stream ->
+    val streamsBySource = if (flat) mapOf("" to group.streams) else group.streams.groupBy { stream ->
         stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName
     }
-    val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }
+    val sortedSources = if (flat) listOf("") else streamsBySource.keys.sortedBy { it.lowercase() }
     val showSourceHeaders = sortedSources.size > 1
 
     sortedSources.forEachIndexed { sourceIndex, sourceName ->
@@ -951,6 +974,7 @@ private fun LazyListScope.streamSection(
                 showFileSizeBadges = showFileSizeBadges,
                 showAddonLogo = showAddonLogo,
                 badgePlacement = badgePlacement,
+                sourceLabel = if (flat) StreamSourceMerger.sourceLabel(stream) else null,
                 onClick = {
                     if (isSelectable) {
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)

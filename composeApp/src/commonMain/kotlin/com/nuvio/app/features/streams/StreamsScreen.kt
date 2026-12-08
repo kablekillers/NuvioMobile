@@ -720,8 +720,7 @@ internal fun StreamList(
     val deadCount = checkable.count { LiveLinkChecker.health(it) == LinkHealth.Dead }
     val hideDead = liveCheck && deadCount > 0 && deadCount < checkable.size
     val deadLinks = if (hideDead) deadCount else 0
-    @Suppress("NAME_SHADOWING")
-    val uiState = if (!liveCheck) rawUiState else rawUiState.copy(
+    val liveState = if (!liveCheck) rawUiState else rawUiState.copy(
         groups = rawUiState.groups
             .map { group ->
                 val kept = if (!hideDead) group.streams
@@ -748,15 +747,15 @@ internal fun StreamList(
         com.nuvio.app.features.player.PlayerSettingsRepository.ensureLoaded()
         com.nuvio.app.features.player.PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val mergeSources = playerSettings.mergeAllSources && !liveCheck && uiState.selectedFilter == null
+    val mergeSources = playerSettings.mergeAllSources && !liveCheck && rawUiState.selectedFilter == null
     @Suppress("NAME_SHADOWING")
-    val uiState = if (!mergeSources) uiState else {
-        val merged = StreamSourceMerger.mergeGroups(uiState.groups)
+    val uiState = if (!mergeSources) liveState else {
+        val merged = StreamSourceMerger.mergeGroups(liveState.groups)
         // Remember what works: links that played here before still go to the top.
         val ordered = LinkMemory.viewing?.let { (memoryId, memoryTitle) ->
             merged.copy(streams = merged.streams.sortedByDescending { LinkMemory.score(memoryId, memoryTitle, it.addonName, it.streamLabel) })
         } ?: merged
-        uiState.copy(groups = if (ordered.streams.isEmpty() && !ordered.isLoading) emptyList() else listOf(ordered))
+        liveState.copy(groups = if (ordered.streams.isEmpty() && !ordered.isLoading) emptyList() else listOf(ordered))
     }
     val filteredGroups = uiState.filteredGroups
     val hasGroups = filteredGroups.isNotEmpty()

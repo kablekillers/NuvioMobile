@@ -125,6 +125,7 @@ private enum class SportsSection(val label: String) {
     AllSports("All Sports"), LiveEvents("Live Events"), UsChannels("US Channels"), Live("Live Now"), MyTeams("My Teams"), Upcoming("Upcoming"), Final("Final"),
     Standings("Standings"), Replays("Replays"), Highlights("Highlights"), Events("Events"),
     Channels("NFL Channels"),
+    Fantasy("Fantasy"),
 }
 
 private fun nowMillis(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
@@ -501,7 +502,7 @@ internal fun SportsHubScreen(
                         LaunchedEffect(hub.key) { section = defaultSection(hub) }
                     }
                 }
-                if (error) {
+                if (error && section != SportsSection.Fantasy) {
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (board == null) "Scoreboard unavailable." else "Showing the last available scores.", color = HubMuted)
                         TextButton(onClick = { refresh++ }) { Text("Retry", color = HubAccent) }
@@ -522,7 +523,9 @@ internal fun SportsHubScreen(
                         else -> SportsContentKind.REPLAY
                     }
                 }
-                LazyColumn(
+                if (section == SportsSection.Fantasy) {
+                    com.nuvio.app.features.sports.fantasy.YahooFantasyPanel(Modifier.fillMaxWidth())
+                } else LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -885,7 +888,7 @@ private fun ScoreTicker(events: List<SportsEvent>, animate: Boolean = true) {
 
 /** Tabs for a choice in the top row. All: the cross-sport views; a sport: its own games. */
 private fun hubSections(hub: HubSport): List<SportsSection> = if (hub.isAll) {
-    listOf(SportsSection.AllSports, SportsSection.LiveEvents, SportsSection.UsChannels, SportsSection.MyTeams)
+    listOf(SportsSection.AllSports, SportsSection.LiveEvents, SportsSection.UsChannels, SportsSection.MyTeams, SportsSection.Fantasy)
 } else buildList {
     if (hub.primary == SportsLeague.NFL) add(SportsSection.Channels)
     if (hub.scoreboardMembers.isNotEmpty()) {
@@ -896,6 +899,7 @@ private fun hubSections(hub: HubSport): List<SportsSection> = if (hub.isAll) {
         add(SportsSection.Standings)
     }
     addAll(listOf(SportsSection.Replays, SportsSection.Highlights))
+    if (hub.primary == SportsLeague.NFL) add(SportsSection.Fantasy)
 }
 
 private fun defaultSection(hub: HubSport): SportsSection = hubSections(hub).let { tabs ->

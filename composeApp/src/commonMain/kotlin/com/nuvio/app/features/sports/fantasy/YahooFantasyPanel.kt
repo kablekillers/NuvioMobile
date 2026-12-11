@@ -181,7 +181,7 @@ private fun ConnectCard(
                 Button(onClick = onConnect, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6001D2))) {
                     Text("Connect Yahoo", color = Color.White)
                 }
-                if (message == "Couldn't update") TextButton(onClick = onRetry) { Text("Retry") }
+                if (message?.startsWith("Couldn't update") == true) TextButton(onClick = onRetry) { Text("Retry") }
             }
         }
     }

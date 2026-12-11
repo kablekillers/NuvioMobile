@@ -72,7 +72,10 @@ object YahooFantasyRepository {
         } catch (e: KableKillersYahooNoDeviceKey) {
             _state.update { it.copy(loading = false, needsKableKillersSignIn = true) }
         } catch (e: Throwable) {
-            _state.update { it.copy(loading = false, message = "Couldn't update") }
+            // Show what the server said (e.g. Yahoo's error) so a failure can be traced.
+            val detail = (e as? com.nuvio.app.core.backup.KableKillersBackupException)?.let { "${it.message} (HTTP ${it.status})" }
+                ?: e.message?.takeIf { it.isNotBlank() }
+            _state.update { it.copy(loading = false, message = "Couldn't update" + (detail?.let { d -> ": $d" } ?: "")) }
         }
     }
 

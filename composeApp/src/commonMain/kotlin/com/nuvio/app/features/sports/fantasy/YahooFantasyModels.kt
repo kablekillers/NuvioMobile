@@ -103,7 +103,7 @@ object YahooFantasyParser {
             roster = json.arr("roster").map { p ->
                 YahooRosterPlayer(
                     name = p.str("name") ?: "Player",
-                    slot = p.str("slot") ?: "BN",
+                    slot = p.str("slot").orEmpty(),
                     position = p.str("position"),
                     team = p.str("team"),
                     status = p.str("status"),

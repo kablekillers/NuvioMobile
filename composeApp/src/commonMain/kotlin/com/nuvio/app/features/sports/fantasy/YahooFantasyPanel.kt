@@ -207,6 +207,8 @@ private fun LeagueHeader(summary: YahooFantasySummary, loading: Boolean, message
             summary.myTeam?.name?.let { add(it) }
         }
         if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = Muted, style = MaterialTheme.typography.bodySmall)
+        // Connected but nothing to show, e.g. "No fantasy football team on this Yahoo account this season".
+        summary.reason?.let { Text(it, color = Warn, style = MaterialTheme.typography.bodySmall) }
         message?.let { Text(it, color = Warn, style = MaterialTheme.typography.bodySmall) }
     }
 }
@@ -270,7 +272,7 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun RosterRow(player: YahooRosterPlayer, leagueWeek: Int?) = CardBox {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(player.slot, color = Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.width(38.dp))
+        Text(player.slot.ifEmpty { "–" }, color = Muted, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.width(38.dp))
         Logo(player.headshot, 32)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {

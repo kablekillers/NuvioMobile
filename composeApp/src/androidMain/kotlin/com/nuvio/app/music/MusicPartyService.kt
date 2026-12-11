@@ -54,6 +54,26 @@ class MusicPartyService : Service() {
         return START_NOT_STICKY
     }
 
+    /**
+     * Android 15+ caps "data sync" foreground services at about 6 hours a day. When the cap is hit
+     * the service must stop within seconds or Android crashes the app
+     * (ForegroundServiceDidNotStopInTimeException), so end the party and stop right away.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        endNow()
+    }
+
+    @Deprecated("Android 14 form of the timeout callback")
+    override fun onTimeout(startId: Int) {
+        endNow()
+    }
+
+    private fun endNow() {
+        runCatching { MusicPartyManager.stop() }
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun createChannel() {

@@ -144,6 +144,14 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 30
+      # Code map for reading crash reports from this version (kept private, not on the release).
+      - name: Upload crash-report code map
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kable-Killers-Mobile-v${{ steps.version.outputs.name }}-mapping
+          path: androidApp/build/outputs/mapping/**/mapping.txt
+          if-no-files-found: warn
+          retention-days: 90
       - name: Verify and publish stable release
         env:
           GH_TOKEN: ${{ github.token }}

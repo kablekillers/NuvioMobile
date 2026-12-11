@@ -43,6 +43,15 @@ data class SyncHomeCatalogPayload(
     @SerialName("show_catalog_type") val showCatalogType: Boolean = true,
     @SerialName("hide_unreleased_content") val hideUnreleasedContent: Boolean = false,
     val items: List<SyncCatalogItem> = emptyList(),
+    /** Kable Killers: search row on/off and order. Null when the sender doesn't know about it. */
+    @SerialName("kk_search_rows") val searchRows: List<SyncSearchRow>? = null,
+)
+
+@Serializable
+data class SyncSearchRow(
+    val key: String,
+    val enabled: Boolean = true,
+    val order: Int = 0,
 )
 
 @Serializable

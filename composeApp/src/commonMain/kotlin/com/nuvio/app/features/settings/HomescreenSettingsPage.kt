@@ -195,6 +195,9 @@ internal fun LazyListScope.homescreenSettingsContent(
             }
         }
     }
+    item(key = "kk_search_rows") {
+        SearchRowsSettingsSection(isTablet = isTablet)
+    }
 }
 
 @Composable

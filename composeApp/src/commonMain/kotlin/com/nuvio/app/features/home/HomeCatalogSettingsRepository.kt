@@ -79,12 +79,21 @@ private data class StoredHomeCatalogPreference(
     val order: Int = 0,
 )
 
+/** Search rows (Settings > Homescreen > Search rows): on/off and order, keyed like home rows. */
+@Serializable
+internal data class StoredSearchRowPreference(
+    val key: String,
+    val enabled: Boolean = true,
+    val order: Int = 0,
+)
+
 @Serializable
 private data class StoredHomeCatalogSettingsPayload(
     val heroEnabled: Boolean = true,
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
+    val searchItems: List<StoredSearchRowPreference> = emptyList(),
 )
 
 object HomeCatalogSettingsRepository {
@@ -112,6 +121,29 @@ object HomeCatalogSettingsRepository {
     private var heroEnabled = true
     private var showCatalogType = true
     private var hideUnreleasedContent = false
+    private val searchRowsRef = atomic<Map<String, StoredSearchRowPreference>>(emptyMap())
+    private val _searchRowsVersion = MutableStateFlow(0)
+    /** Bumps whenever the search row settings change (loaded, edited or synced). */
+    val searchRowsVersion: StateFlow<Int> = _searchRowsVersion.asStateFlow()
+
+    internal fun searchRowPreferences(): Map<String, StoredSearchRowPreference> {
+        ensureLoaded()
+        return searchRowsRef.value
+    }
+
+    /** Saves the search row settings with the rest of the home settings and syncs them like home rows. */
+    internal fun saveSearchRowPreferences(rows: Map<String, StoredSearchRowPreference>) {
+        ensureLoaded()
+        searchRowsRef.value = rows
+        _searchRowsVersion.value += 1
+        persist()
+        HomeCatalogSettingsSyncService.triggerPush()
+    }
+
+    private fun setSearchRows(rows: Map<String, StoredSearchRowPreference>) {
+        searchRowsRef.value = rows
+        _searchRowsVersion.value += 1
+    }
 
     fun onProfileChanged() {
         hasLoaded = false
@@ -123,6 +155,7 @@ object HomeCatalogSettingsRepository {
         collectionDefinitions = emptyList()
         lastCatalogSync = null
         lastCollectionSync = null
+        setSearchRows(emptyMap())
         _uiState.value = HomeCatalogSettingsUiState()
     }
 
@@ -136,6 +169,7 @@ object HomeCatalogSettingsRepository {
         heroEnabled = true
         showCatalogType = true
         hideUnreleasedContent = false
+        setSearchRows(emptyMap())
         _uiState.value = HomeCatalogSettingsUiState()
     }
 
@@ -302,6 +336,7 @@ object HomeCatalogSettingsRepository {
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             preferences = parsedPayload.items.associateBy { it.key }
+            setSearchRows(parsedPayload.searchItems.associateBy { it.key })
             publish()
             return
         }
@@ -413,6 +448,7 @@ object HomeCatalogSettingsRepository {
                     showCatalogType = showCatalogType,
                     hideUnreleasedContent = hideUnreleasedContent,
                     items = preferences.values.sortedBy { it.order },
+                    searchItems = searchRowsRef.value.values.sortedBy { it.order },
                 ),
             ),
         )
@@ -511,6 +547,8 @@ object HomeCatalogSettingsRepository {
             showCatalogType = showCatalogType,
             hideUnreleasedContent = hideUnreleasedContent,
             items = items,
+            searchRows = searchRowsRef.value.values.sortedBy { it.order }
+                .map { SyncSearchRow(key = it.key, enabled = it.enabled, order = it.order) },
         )
     }
 
@@ -518,6 +556,10 @@ object HomeCatalogSettingsRepository {
         ensureLoaded()
         showCatalogType = payload.showCatalogType
         hideUnreleasedContent = payload.hideUnreleasedContent
+        // Older setups (and the TV app) don't send search rows: keep this device's then.
+        payload.searchRows?.let { rows ->
+            setSearchRows(rows.associate { it.key to StoredSearchRowPreference(it.key, it.enabled, it.order) })
+        }
         if (payload.items.isNotEmpty()) {
             val existingHeroState = preferences.mapValues { it.value.heroSourceEnabled }
             val remotePreferences = payload.items.associate { item ->

@@ -438,9 +438,9 @@ object SearchRepository {
             addon to manifest
         }.flatMap { (addon, manifest) ->
             manifest.catalogs
-                .filter { catalog -> catalog.supportsSearch() && !catalog.isMusicCatalog() }
+                .filter { catalog -> catalog.supportsSearch() }
                 .map { catalog ->
-                    SearchCatalogRequest(
+                    SearchRowSettings.keyOf(manifest.id, catalog.type, catalog.id) to SearchCatalogRequest(
                         addon = addon,
                         catalogId = catalog.id,
                         catalogName = catalog.name,
@@ -449,6 +449,13 @@ object SearchRepository {
                         supportsPagination = catalog.supportsPagination(),
                     )
                 }
+        }.let { pairs ->
+            // Search rows settings: only switched-on rows, in the order set there.
+            val settings = HomeCatalogSettingsRepository.searchRowPreferences()
+            pairs.withIndex()
+                .filter { (_, pair) -> settings[pair.first]?.enabled ?: !SearchRowSettings.isMusicType(pair.second.type) }
+                .sortedBy { (index, pair) -> settings[pair.first]?.order ?: (100_000 + index) }
+                .map { (_, pair) -> pair.second }
         }
 
     private fun buildDiscoverSources(addons: List<ManagedAddon>): List<DiscoverCatalogOption> =
@@ -655,11 +662,6 @@ private data class SearchCatalogRequest(
     val query: String,
     val supportsPagination: Boolean,
 )
-
-/** Music lists (SoundCloud, Audius, concerts…) are searched in the Music section, not here. */
-private val musicCatalogTypes = setOf("music", "audio", "song", "songs", "album", "albums", "artist", "artists", "podcast", "podcasts", "radio")
-
-private fun AddonCatalog.isMusicCatalog(): Boolean = type.trim().lowercase() in musicCatalogTypes
 
 private fun AddonCatalog.supportsSearch(): Boolean =
     extra.any { property -> property.name == "search" } &&

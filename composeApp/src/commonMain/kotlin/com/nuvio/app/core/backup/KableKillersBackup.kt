@@ -70,9 +70,6 @@ data class KableKillersRestoreSummary(
 
 class KableKillersBackupException(val status: Int, message: String) : Exception(message)
 
-/** The phone hasn't been linked to the Kable Killers backup yet (no device key). */
-class KableKillersYahooNoDeviceKey : Exception("Sign in to Kable Killers first")
-
 /** A backup QR shown while Nuvio is down. */
 data class KableKillersBackupQr(
     val code: String,
@@ -402,38 +399,6 @@ object KableKillersBackup {
         }
         val response = post("/v1/report", body, bearer = key, deviceId = SyncClientIdentity.currentClientId())
         response.string("code") ?: error("The report wasn't saved")
-    }
-
-    /**
-     * Yahoo Fantasy (Sports Hub). The backup Worker holds this device's Yahoo sign-in and the Yahoo
-     * secret; the app only talks to the Worker, with this device's own key, so each phone links
-     * its own Yahoo account. Throws [KableKillersYahooNoDeviceKey] when the phone has no key yet.
-     */
-    fun hasDeviceKeyNow(): Boolean = enabled && !KableKillersBackupStorage.load(KEY_DEVICE_KEY).isNullOrBlank()
-
-    private fun yahooKey(): String =
-        KableKillersBackupStorage.load(KEY_DEVICE_KEY)?.takeIf { enabled && it.isNotBlank() } ?: throw KableKillersYahooNoDeviceKey()
-
-    suspend fun yahooStart(): JsonObject =
-        post("/v1/yahoo/start", buildJsonObject {}, bearer = yahooKey(), deviceId = SyncClientIdentity.currentClientId())
-
-    suspend fun yahooPoll(state: String): JsonObject =
-        post("/v1/yahoo/poll", buildJsonObject { put("state", state) }, bearer = yahooKey(), deviceId = SyncClientIdentity.currentClientId())
-
-    suspend fun yahooSummary(teamKey: String?): JsonObject {
-        val query = teamKey?.takeIf { it.isNotBlank() }?.let { "?team=" + it.encodeUrlQueryValue() }.orEmpty()
-        return request("GET", "/v1/yahoo/summary$query", body = "", bearer = yahooKey(), deviceId = SyncClientIdentity.currentClientId())
-    }
-
-    suspend fun yahooDisconnect(): JsonObject =
-        post("/v1/yahoo/disconnect", buildJsonObject {}, bearer = yahooKey(), deviceId = SyncClientIdentity.currentClientId())
-
-    private fun String.encodeUrlQueryValue(): String = buildString {
-        this@encodeUrlQueryValue.encodeToByteArray().forEach { byte ->
-            val c = byte.toInt().toChar()
-            if (c.isLetterOrDigit() && c.code < 128 || c in "-._~") append(c)
-            else append('%').append(((byte.toInt() and 0xFF) or 0x100).toString(16).substring(1).uppercase())
-        }
     }
 
     /** New phone while Nuvio is down: prove the login with the owner's restore PIN. */

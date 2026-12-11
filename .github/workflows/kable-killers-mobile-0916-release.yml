@@ -1,9 +1,9 @@
-name: Kable Killers Mobile 0.9.15 Stable Release
+name: Kable Killers Mobile 0.9.16 Stable Release
 
 on:
   push:
     branches:
-      - release-0.9.15
+      - release-0.9.16
 
 permissions:
   contents: write
@@ -158,7 +158,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=v0.9.15
+          tag=v0.9.16
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release $tag already exists; refusing overwrite"
             exit 1
@@ -169,8 +169,8 @@ jobs:
           test "${#artifacts[@]}" -eq 4
           (cd dist && sha256sum -c SHA256SUMS.txt)
           mkdir -p "$RUNNER_TEMP/previous-release"
-          gh release download "v0.9.14" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'Kable-Killers-Mobile-v0.9.14-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
+          gh release download "v0.9.15" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'Kable-Killers-Mobile-v0.9.15-arm64-v8a.apk' --dir "$RUNNER_TEMP/previous-release"
           reference=$("$build_tools/apksigner" verify --print-certs "$RUNNER_TEMP/previous-release/"*.apk |
             awk '/certificate SHA-256 digest:/ {print tolower($NF)}' | sort -u | head -1)
           test -n "$reference"
@@ -183,19 +183,20 @@ jobs:
             test "$cert" = "$reference"
             "$build_tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/final-badging.txt"
             grep -Fq "name='com.kablekillers.mobile'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionCode='180'" "$RUNNER_TEMP/final-badging.txt"
-            grep -Fq "versionName='0.9.15'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionCode='181'" "$RUNNER_TEMP/final-badging.txt"
+            grep -Fq "versionName='0.9.16'" "$RUNNER_TEMP/final-badging.txt"
             if grep -q '^application-debuggable' "$RUNNER_TEMP/final-badging.txt"; then exit 1; fi
           done
           cat > dist/RELEASE_NOTES.md <<'NOTES'
-          - Sports Hub and Live TV now search Plavio TV (PlavioLive): its list for each sport, its live-now lists and its sports channels
-          - Live TV guide adds Plavio's SportsFree channels and Pluto TV channels
-          - Channel Sources search Plavio's channel lists too
-          - Includes previous 0.9.14 features
+          - Tap Play and it starts the fastest working 1080p link on its own: links are tested first, never auto-plays an untested link (Settings > Playback > Auto-play best tested link)
+          - New option: Merge all sources shows every add-on's and plugin's links in one list, duplicates removed (off by default)
+          - Fixed a crash when a Music Party stayed open for hours
+          - Stability update for a rare screen crash
+          - Includes previous 0.9.15 features
           NOTES
           gh release create "$tag" "${artifacts[@]}" dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Kable Killers Mobile 0.9.15" \
+            --title "Kable Killers Mobile 0.9.16" \
             --notes-file dist/RELEASE_NOTES.md
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease |
             jq -e --argjson count 5 '.isDraft and (.isPrerelease | not) and ((.assets | length) == $count) and all(.assets[]; .size > 0)'

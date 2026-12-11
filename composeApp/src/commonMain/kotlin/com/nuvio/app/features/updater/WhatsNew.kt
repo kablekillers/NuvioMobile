@@ -48,6 +48,11 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.16" to listOf(
+            "Tap Play and the fastest working 1080p link starts on its own. Links are tested first, so it never auto-plays a bad one.",
+            "New option in Playback settings: Merge all sources shows every link in one list.",
+            "Fixed a crash when a Music Party stayed open for hours.",
+        ),
         "0.9.15" to listOf(
             "Sports Hub and Live TV now search Plavio TV (PlavioLive) for games and channels.",
             "Live TV guide adds Plavio's SportsFree and Pluto TV channels.",

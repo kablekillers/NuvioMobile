@@ -101,10 +101,15 @@ internal object VodLinkChecker {
         return effectiveHeight(stream) * 1_000.0 + (p?.mbps ?: if (isCached(stream)) 50.0 else 0.0).coerceAtMost(999.0)
     }
 
+    /** Measured speed (Mbps); cached torrents without a test count as fast (50). */
+    internal fun speedOf(stream: StreamItem): Double =
+        probe(stream)?.mbps?.takeIf { it > 0 } ?: if (isCached(stream)) 50.0 else 0.0
+
+    /** ⚡ Top working: fastest first; same speed, the sharper picture first. */
     fun top(streams: List<StreamItem>, count: Int = 6): List<StreamItem> =
         streams.filter { isWorking(it) || isCached(it) }
             .distinctBy { keyOf(it) ?: ("hash:" + (it.infoHash ?: it.streamLabel)) }
-            .sortedByDescending { rank(it) }
+            .sortedWith(compareByDescending<StreamItem> { speedOf(it) }.thenByDescending { effectiveHeight(it) })
             .take(count)
 
     /**

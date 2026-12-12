@@ -42,7 +42,7 @@ object TvRemoteRepository {
                 } catch (e: TvNotPairedException) {
                     _state.update { it.copy(message = "Pair ${device.name} again: tap it below.") }
                 } catch (e: Throwable) {
-                    _state.update { it.copy(message = "Couldn't reach ${device.name}. Same Wi-Fi?") }
+                    _state.update { it.copy(message = "Couldn't reach ${device.name}. Same Wi-Fi? Turn off any VPN on the phone.") }
                 }
             }
         }
@@ -63,7 +63,7 @@ object TvRemoteRepository {
                 s.copy(
                     scanning = false,
                     found = found.filterNot { f -> s.saved.any { it.id == f.id } },
-                    message = if (found.isEmpty()) "No TVs found. Make sure the phone is on the same Wi-Fi as the TV, or add it by its IP address." else null,
+                    message = if (found.isEmpty()) "No TVs found. Make sure the phone is on the same Wi-Fi as the TV and any VPN on the phone is turned off, or add the TV by its IP address." else null,
                 )
             }
         }
@@ -74,7 +74,7 @@ object TvRemoteRepository {
         scope.launch {
             val device = runCatching { TvRemotePlatform.probe(address) }.getOrNull()
             if (device == null) {
-                _state.update { it.copy(busy = false, message = "No TV answered at $address.") }
+                _state.update { it.copy(busy = false, message = "No TV answered at $address. Is a VPN on? Turn it off and try again.") }
             } else {
                 _state.update { it.copy(busy = false) }
                 choose(device)

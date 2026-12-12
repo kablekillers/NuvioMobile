@@ -117,6 +117,15 @@ internal fun LazyListScope.settingsRootContent(
                                 onPageClick = onPageClick,
                             )
                         }
+                        if (com.nuvio.app.features.tvremote.TvRemotePlatform.isSupported) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsPageRow(
+                                page = SettingsPage.TvRemote,
+                                description = Res.string.tv_remote_root_description,
+                                isTablet = isTablet,
+                                onPageClick = onPageClick,
+                            )
+                        }
                         SettingsGroupDivider(isTablet = isTablet)
                         SettingsPageRow(
                             page = SettingsPage.About,

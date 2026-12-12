@@ -48,6 +48,10 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.17" to listOf(
+            "Search rows: drag Search's rows into your order and switch any off in Settings > Homescreen > Search rows.",
+            "Music lists no longer clutter Search. The Music tab has its own search.",
+        ),
         "0.9.16" to listOf(
             "Tap Play and the fastest working 1080p link starts on its own. Links are tested first, so it never auto-plays a bad one.",
             "New option in Playback settings: Merge all sources shows every link in one list.",

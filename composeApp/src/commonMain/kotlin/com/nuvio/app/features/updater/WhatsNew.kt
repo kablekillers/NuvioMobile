@@ -48,6 +48,10 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.18" to listOf(
+            "New TV Remote in Settings: control your onn or Fire TV stick from this phone if the remote's batteries die. Pair it once while the remote still works.",
+            "The working links at the top of the link list are now sorted fastest first.",
+        ),
         "0.9.17" to listOf(
             "Search rows: drag Search's rows into your order and switch any off in Settings > Homescreen > Search rows.",
             "Music lists no longer clutter Search. The Music tab has its own search.",

@@ -48,6 +48,9 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.19" to listOf(
+            "Built-in VPN: a phone that was reset or reinstalled now keeps its own VPN connection instead of taking a new one.",
+        ),
         "0.9.18" to listOf(
             "New TV Remote in Settings: control your onn or Fire TV stick from this phone if the remote's batteries die. Pair it once while the remote still works.",
             "The working links at the top of the link list are now sorted fastest first.",

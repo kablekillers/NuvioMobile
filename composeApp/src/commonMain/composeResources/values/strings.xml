@@ -3489,4 +3489,11 @@
     <string name="settings_curio_title">Curio</string>
     <string name="settings_curio_root_description">Curio rows on Home, and how trailers play</string>
     <string name="channel_add_to_menu">Add to 24/7 channel…</string>
+
+
+
+
+    <string name="profile_insights_stat_continue">Continue Watching</string>
+    <string name="profile_insights_stat_completed">Completed</string>
+    <string name="profile_insights_stat_upcoming">Upcoming</string>
 </resources>

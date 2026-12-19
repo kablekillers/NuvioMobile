@@ -105,7 +105,6 @@ import nuvio.composeapp.generated.resources.curio_empty
 import nuvio.composeapp.generated.resources.curio_empty_history
 import nuvio.composeapp.generated.resources.curio_empty_matches
 import nuvio.composeapp.generated.resources.curio_empty_type
-import nuvio.composeapp.generated.resources.channel_add_to_menu
 import nuvio.composeapp.generated.resources.curio_hero_details
 import nuvio.composeapp.generated.resources.curio_hero_library_add
 import nuvio.composeapp.generated.resources.curio_hero_library_remove
@@ -960,12 +959,6 @@ private fun CurioTitleMenu(
     onRate: (CurioReaction) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showAddToChannel by remember { mutableStateOf(false) }
-    if (showAddToChannel) {
-        com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog?.invoke(item, null, item.poster) {
-            showAddToChannel = false
-        }
-    }
     NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Text(
             text = item.name,
@@ -985,7 +978,7 @@ private fun CurioTitleMenu(
         )
         NuvioBottomSheetActionRow(
             title = stringResource(if (rating == CurioReaction.Loved) Res.string.curio_love_remove else Res.string.curio_love),
-            iconSlot = { CurioRatingIcon(CurioReaction.Loved, tint = MaterialTheme.nuvio.colors.accent) },
+            trailingContent = { CurioRatingIcon(CurioReaction.Loved, tint = MaterialTheme.nuvio.colors.accent) },
             selected = rating == CurioReaction.Loved,
             onClick = {
                 onRate(if (rating == CurioReaction.Loved) CurioReaction.Cleared else CurioReaction.Loved)
@@ -994,7 +987,7 @@ private fun CurioTitleMenu(
         )
         NuvioBottomSheetActionRow(
             title = stringResource(if (rating == CurioReaction.Liked) Res.string.curio_like_remove else Res.string.curio_like),
-            iconSlot = { CurioRatingIcon(CurioReaction.Liked, tint = MaterialTheme.nuvio.colors.accent) },
+            trailingContent = { CurioRatingIcon(CurioReaction.Liked, tint = MaterialTheme.nuvio.colors.accent) },
             selected = rating == CurioReaction.Liked,
             onClick = {
                 onRate(if (rating == CurioReaction.Liked) CurioReaction.Cleared else CurioReaction.Liked)
@@ -1003,7 +996,7 @@ private fun CurioTitleMenu(
         )
         NuvioBottomSheetActionRow(
             title = stringResource(Res.string.curio_not_for_me),
-            iconSlot = { CurioRatingIcon(CurioReaction.Hidden, tint = MaterialTheme.nuvio.colors.accent) },
+            trailingContent = { CurioRatingIcon(CurioReaction.Hidden, tint = MaterialTheme.nuvio.colors.accent) },
             selected = rating == CurioReaction.Hidden,
             onClick = {
                 onRate(CurioReaction.Hidden)
@@ -1019,17 +1012,6 @@ private fun CurioTitleMenu(
                 onDismiss()
             },
         )
-        if (com.nuvio.app.features.livetv.LiveTvHost.addToChannelDialog != null &&
-            (item.type.equals("series", true) || item.type.equals("movie", true))
-        ) {
-            NuvioBottomSheetActionRow(
-                title = stringResource(Res.string.channel_add_to_menu),
-                onClick = {
-                    onDismiss()
-                    showAddToChannel = true
-                },
-            )
-        }
         if (onToggleWatched != null) {
             NuvioBottomSheetActionRow(
                 title = stringResource(if (watched) Res.string.curio_hero_mark_unwatched else Res.string.curio_hero_mark_watched),

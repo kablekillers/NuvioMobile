@@ -23,7 +23,13 @@ object SyncClientIdentity {
             return stored
         }
 
-        val generated = generateClientId()
+        // A phone that already has an ID keeps it (updates never change it). A new one comes from
+        // Android's per-app ID when there is one, so clearing data or reinstalling gives back the same
+        // ID: the Kable Killers backup then sees the same device and it keeps its VPN config.
+        val generated = SyncClientIdentityStorage.stableSeed()
+            ?.takeIf { it.length == CLIENT_ID_LENGTH && it.all { c -> c in CLIENT_ID_ALPHABET } }
+            ?.let { CLIENT_ID_PREFIX + it }
+            ?: generateClientId()
         SyncClientIdentityStorage.saveClientId(generated)
         cachedClientId = generated
         return generated
@@ -47,4 +53,6 @@ internal fun JsonObjectBuilder.putSyncOriginClientId() {
 internal expect object SyncClientIdentityStorage {
     fun loadClientId(): String?
     fun saveClientId(clientId: String)
+    /** 32 lowercase hex characters that stay the same for this app on this device across wipes, or null. */
+    fun stableSeed(): String?
 }

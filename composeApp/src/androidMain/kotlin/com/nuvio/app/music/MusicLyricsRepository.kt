@@ -2,6 +2,9 @@ package com.nuvio.app.music
 
 import com.nuvio.app.music.engine.data.lyrics.BetterLyrics
 import com.nuvio.app.music.engine.data.lyrics.BiniLyrics
+import com.nuvio.app.music.engine.data.lyrics.KuGouLyrics
+import com.nuvio.app.music.engine.data.lyrics.LyricsPlusLyrics
+import com.nuvio.app.music.engine.data.lyrics.NetEaseLyrics
 import com.nuvio.app.music.engine.data.lyrics.LrcLib
 import com.nuvio.app.music.engine.data.lyrics.LyricLine
 import com.nuvio.app.music.engine.data.lyrics.YouTubeMusicLyrics
@@ -58,6 +61,23 @@ object MusicLyricsRepository {
                     runCatching { BetterLyrics.lyrics(title, artist, durationMs, album) }.getOrNull()
                 }
             }
+            // More word-by-word sources (after Prism): asked at the same time, used only when the
+            // Apple catalogues above have no word timings for the song.
+            val lyricsPlus = async {
+                withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                    runCatching { LyricsPlusLyrics.lyrics(title, artist, durationMs, album) }.getOrNull()
+                }
+            }
+            val netEase = async {
+                withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                    runCatching { NetEaseLyrics.lyrics(title, artist, durationMs) }.getOrNull()
+                }
+            }
+            val kuGou = async {
+                withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
+                    runCatching { KuGouLyrics.lyrics(title, artist, durationMs) }.getOrNull()
+                }
+            }
             val lrcLib = async {
                 withTimeoutOrNull(PROVIDER_TIMEOUT_MS) {
                     runCatching { LrcLib.lyrics(title, artist, durationMs) }.getOrNull()
@@ -88,6 +108,10 @@ object MusicLyricsRepository {
             val betterLines = better.await()
             if (betterLines?.any { it.isWordSynced } == true) {
                 return@coroutineScope found(betterLines, "BetterLyrics")
+            }
+            for ((source, answer) in listOf("LyricsPlus" to lyricsPlus, "NetEase" to netEase, "KuGou" to kuGou)) {
+                val lines = answer.await()
+                if (lines?.any { it.isWordSynced } == true) return@coroutineScope found(lines, source)
             }
             found(biniLines, "Apple Music · BiniLyrics")?.let { return@coroutineScope it }
             found(betterLines, "BetterLyrics")?.let { return@coroutineScope it }

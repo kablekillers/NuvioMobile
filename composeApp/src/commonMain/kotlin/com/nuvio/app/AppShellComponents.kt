@@ -116,6 +116,8 @@ internal data class AppTabActions(
     val onWatchPartySettingsClick: () -> Unit = {},
     val onSportsHubClick: (() -> Unit)? = null,
     val onMusicHubClick: (() -> Unit)? = null,
+    /** Opens Curio, the profile's own learned picks. */
+    val onCurioClick: (() -> Unit)? = null,
     /** Plays a Sports Hub or Music Hub item from the bottom-bar tabs. */
     val onOpenHubItem: ((MetaPreview) -> Unit)? = null,
     /** Plays a channel picked on the Live TV tab. */
@@ -152,6 +154,7 @@ internal fun AppTabHost(
                         // Sports and Music now live in the bottom bar instead of buttons above the catalogs.
                         onSportsHubClick = null,
                         onMusicHubClick = null,
+                        onCurioClick = actions.onCurioClick,
                         onCalendarClick = actions.onCalendarClick,
                         onCalendarEpisodeClick = actions.onCalendarEpisodeClick,
                         onPosterClick = actions.onPosterClick,

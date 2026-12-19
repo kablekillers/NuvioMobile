@@ -174,3 +174,6 @@ data class PlayerRoute(
     override val hidesNavigationBar: Boolean
         get() = true
 }
+
+@Serializable
+data class CurioRoute(override val title: String = "") : AppRoute

@@ -130,6 +130,7 @@ fun HomeScreen(
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onSportsHubClick: (() -> Unit)? = null,
     onMusicHubClick: (() -> Unit)? = null,
+    onCurioClick: (() -> Unit)? = null,
     onCalendarClick: (() -> Unit)? = null,
     onCalendarEpisodeClick: ((com.nuvio.app.features.calendar.CalendarEpisode) -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
@@ -1200,6 +1201,20 @@ fun HomeScreen(
                         onItemLongPress = onContinueWatchingLongPress,
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
+
+                    // Curio: picks this profile's own watching taught it (each profile learns on its own).
+                    item(key = "home_curio", contentType = "catalog") {
+                        com.nuvio.app.features.curio.CurioHomeSection(
+                            sections = homeUiState.sections,
+                            watchedItems = watchedUiState.items,
+                            watchedKeys = watchedUiState.watchedKeys,
+                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                            sectionPadding = homeSectionPadding,
+                            onPosterClick = onPosterClick,
+                            progressEntries = watchProgressUiState.entries,
+                            onSeeAllClick = onCurioClick,
+                        )
+                    }
 
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value

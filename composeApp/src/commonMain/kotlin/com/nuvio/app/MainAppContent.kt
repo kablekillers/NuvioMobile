@@ -1610,6 +1610,7 @@ internal fun MainAppContent(
                                 onWatchPartySettingsClick = { navController.navigate(PartyRoute(title = watchPartyTitle)) },
                                 onSportsHubClick = { navController.navigate(SportsHubRoute) },
                                 onMusicHubClick = { navController.navigate(MusicHubRoute) },
+                                onCurioClick = { navController.navigate(CurioRoute()) },
                                 onOpenHubItem = ::openHubItem,
                                 onLiveTvPlay = { request -> openLiveTvChannel(request) },
                                 onCalendarClick = { navController.navigate(CalendarRoute) },
@@ -1793,6 +1794,34 @@ internal fun MainAppContent(
                             },
                         )
                     }
+                }
+                entry<CurioRoute> { route ->
+                    CurioDestination(
+                        route = route,
+                        navController = navController,
+                        // Play goes straight to choosing a source for a film; a series opens its page for an episode.
+                        onPlaySources = { item ->
+                            launchPlaybackWithDownloadPreference(
+                                type = item.type,
+                                videoId = item.id,
+                                parentMetaId = item.id,
+                                parentMetaType = item.type,
+                                title = item.name,
+                                logo = item.logo,
+                                poster = item.poster,
+                                background = item.banner,
+                                seasonNumber = null,
+                                episodeNumber = null,
+                                episodeTitle = null,
+                                episodeThumbnail = null,
+                                pauseDescription = null,
+                                resumePositionMs = null,
+                                resumeProgressFraction = null,
+                                manualSelection = true,
+                                startFromBeginning = true,
+                            )
+                        },
+                    )
                 }
                 entry<MusicHubRoute> { route ->
                     SettingsDestination(route, navController) { onBack ->

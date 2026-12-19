@@ -48,10 +48,6 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
-        "0.9.19" to listOf(
-            "Kable Killers picks: suggestions on Home that learn from what each profile watches. Every profile learns on its own.",
-            "Music lyrics now light up word by word for many more songs, and lyrics that started too early now line up. Use Sooner / Later if one is still off.",
-        ),
         "0.9.18" to listOf(
             "New TV Remote in Settings: control your onn or Fire TV stick from this phone if the remote's batteries die. Pair it once while the remote still works.",
             "The working links at the top of the link list are now sorted fastest first.",

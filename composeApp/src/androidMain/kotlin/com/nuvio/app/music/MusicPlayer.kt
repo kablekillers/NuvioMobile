@@ -128,6 +128,7 @@ object MusicPlayer {
         MusicLibrary.init(app)
         MusicStreamResolver.init(app)
         MusicSettings.init(app)
+        MusicLyricsTiming.init(app)
         MusicDownloads.init(app)
         MusicWebDav.init(app)
         MusicScrobbler.init(app)

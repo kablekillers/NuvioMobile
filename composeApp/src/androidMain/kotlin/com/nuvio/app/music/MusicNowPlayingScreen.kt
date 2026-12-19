@@ -1082,7 +1082,11 @@ internal fun LyricsPanel(
                 val timed = lyrics.hasTiming
                 // The player reports its position twice a second; between reports the lyric clock
                 // runs on every frame, so each word lights as it's sung rather than in steps.
-                val live = rememberLivePosition(positionMs, isPlaying)
+                // The listener's own timing fix for this song (Sooner / Later below).
+                val offsets by MusicLyricsTiming.offsets.collectAsState()
+                val userOffset = offsets[lyrics.videoId] ?: 0L
+                val lyricPositionMs = positionMs - userOffset
+                val live = rememberLivePosition(lyricPositionMs, isPlaying)
                 val current by remember(lyrics, timed) {
                     derivedStateOf {
                         if (timed) lyrics.lines.indexOfLast { it.timeMs <= live.longValue }.coerceAtLeast(0) else -1
@@ -1103,6 +1107,9 @@ internal fun LyricsPanel(
                             )
                         }
                     }
+                }
+                if (timed && lyrics.videoId.isNotBlank()) {
+                    LyricsTimingRow(videoId = lyrics.videoId, offsetMs = userOffset)
                 }
                 LazyColumn(
                     state = listState,
@@ -1130,7 +1137,7 @@ internal fun LyricsPanel(
                             val nextLineTime = lyrics.lines.getOrNull(index + 1)?.timeMs
                             val baseColor = when {
                                 !timed -> Color.White.copy(alpha = 0.62f)
-                                line.timeMs < positionMs -> Color.White.copy(alpha = 0.20f)
+                                line.timeMs < lyricPositionMs -> Color.White.copy(alpha = 0.20f)
                                 else -> Color.White.copy(alpha = 0.36f)
                             }
                             // A left-to-right wipe, word by word where the provider times words
@@ -1207,6 +1214,39 @@ internal fun LyricsPanel(
             }
         }
     }
+}
+
+/**
+ * "Lyrics too early or late?" — nudges this song's lyric timing a quarter second at a time.
+ * Tapping the number puts it back.
+ */
+@Composable
+private fun LyricsTimingRow(videoId: String, offsetMs: Long) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Lyrics timing", color = MusicPalette.textMuted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+        TimingChip("Sooner") { MusicLyricsTiming.nudge(videoId, -MusicLyricsTiming.STEP_MS) }
+        val seconds = offsetMs / 1000.0
+        Text(
+            text = if (offsetMs == 0L) "0.0s" else (if (offsetMs > 0) "+" else "") + ((kotlin.math.round(seconds * 100) / 100.0).toString()) + "s",
+            color = if (offsetMs == 0L) MusicPalette.textMuted else MusicPalette.accentTeal,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable { MusicLyricsTiming.reset(videoId) }.padding(horizontal = 4.dp),
+        )
+        TimingChip("Later") { MusicLyricsTiming.nudge(videoId, MusicLyricsTiming.STEP_MS) }
+    }
+}
+
+@Composable
+private fun TimingChip(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.10f))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 5.dp),
+    ) { Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 /**

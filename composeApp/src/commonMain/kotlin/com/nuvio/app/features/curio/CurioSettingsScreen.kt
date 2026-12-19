@@ -87,8 +87,8 @@ internal fun LazyListScope.curioSettingsContent(
         SettingsSection(title = "Trailers", isTablet = isTablet) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
-                    title = "Trailers on Curio",
-                    description = "Play a title's trailer while it's focused on the Curio page",
+                    title = "Trailers on Kable Killers picks",
+                    description = "Play a title's trailer while it's focused on the Kable Killers picks page",
                     checked = stored.trailers != false,
                     isTablet = isTablet,
                     onCheckedChange = { CurioStateRepository.save(profileId, stored.copy(trailers = it)) },
@@ -96,7 +96,7 @@ internal fun LazyListScope.curioSettingsContent(
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = "Play trailers muted",
-                    description = "Curio's trailers play without sound",
+                    description = "Kable Killers picks' trailers play without sound",
                     checked = stored.trailersMuted == true,
                     isTablet = isTablet,
                     onCheckedChange = { CurioStateRepository.save(profileId, stored.copy(trailersMuted = it)) },

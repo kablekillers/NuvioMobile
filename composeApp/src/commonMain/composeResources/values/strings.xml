@@ -3380,10 +3380,10 @@
     <string name="youtube_settings_show_again">Show again</string>
     <string name="yt_tab_sports">Sports</string>
 
-    <string name="curio_title">Curio</string>
+    <string name="curio_title">Kable Killers</string>
     <string name="curio_subtitle">A few discoveries from your catalogs</string>
     <string name="curio_hide_hint">Picked for you · long-press to hide a title</string>
-    <string name="curio_dismissed">Hidden from Curio</string>
+    <string name="curio_dismissed">Hidden from Kable Killers</string>
     <string name="curio_reason_watched">Because you watched %1$s</string>
     <string name="curio_reason_genre">Matches your interest in %1$s</string>
     <string name="curio_reason_popular">A popular pick from your catalogs</string>
@@ -3416,12 +3416,12 @@
     <string name="curio_type_all">All</string>
     <string name="curio_type_movies">Movies</string>
     <string name="curio_type_series">Series</string>
-    <string name="curio_movies_title">Curio · Movies</string>
-    <string name="curio_series_title">Curio · Series</string>
+    <string name="curio_movies_title">Kable Killers · Movies</string>
+    <string name="curio_series_title">Kable Killers · Series</string>
     <string name="curio_empty_type">Nothing in this section yet.</string>
     <string name="curio_surprise">Surprise me</string>
     <string name="curio_empty">Nothing to pick yet. Watch something or add a catalog.</string>
-    <string name="curio_reaction_hint">Long-press a poster to tell Curio what you think.</string>
+    <string name="curio_reaction_hint">Long-press a poster to tell Kable Killers what you think.</string>
     <string name="curio_what_did_you_think">What did you think?</string>
     <string name="curio_love">Love it</string>
     <string name="curio_love_remove">Remove love</string>
@@ -3433,7 +3433,7 @@
     <string name="curio_reaction_removed">Removed from your taste</string>
     <string name="curio_rate_movie_prompt">How was the movie?</string>
     <string name="curio_rate_season_prompt">How was this season?</string>
-    <string name="curio_rate_prompt_hint">Curio uses this to pick your next watch.</string>
+    <string name="curio_rate_prompt_hint">Kable Killers uses this to pick your next watch.</string>
     <string name="curio_type_documentary">Documentary</string>
     <string name="curio_type_anime">Anime</string>
     <string name="curio_hero_play">Play</string>
@@ -3442,7 +3442,7 @@
     <string name="curio_hero_library_remove">Remove from library</string>
     <string name="curio_hero_mark_watched">Mark as watched</string>
     <string name="curio_hero_mark_unwatched">Mark as unwatched</string>
-    <string name="curio_empty_history">Watch something and Curio will start picking for you.</string>
+    <string name="curio_empty_history">Watch something and Kable Killers will start picking for you.</string>
     <string name="curio_empty_matches">Nothing matches this mood yet.</string>
     <string name="curio_hero_loading">Finding picks…</string>
     <string name="curio_stats_button">Watch stats</string>
@@ -3484,10 +3484,10 @@
     <string name="curio_level_title_5">Genre explorer</string>
     <string name="curio_level_title_6">Screen regular</string>
     <string name="curio_level_title_7">Cinephile</string>
-    <string name="curio_level_title_8">Curio connoisseur</string>
+    <string name="curio_level_title_8">Kable Killers connoisseur</string>
     <string name="curio_level_title_9">Couch legend</string>
-    <string name="settings_curio_title">Curio</string>
-    <string name="settings_curio_root_description">Curio rows on Home, and how trailers play</string>
+    <string name="settings_curio_title">Kable Killers</string>
+    <string name="settings_curio_root_description">Kable Killers rows on Home, and how trailers play</string>
     <string name="channel_add_to_menu">Add to 24/7 channel…</string>
 
 

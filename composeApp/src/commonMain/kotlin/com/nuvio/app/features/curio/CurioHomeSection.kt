@@ -110,14 +110,14 @@ fun CurioHomeSection(
                     val deck = moodShelves[mood] ?: continue
                     val rowsForKind = deck.rowsFor(if (section == CurioHomeType.Movie) CurioKind.Movie else CurioKind.Series)
                     val picks = rowsForKind.flatMap { it.picks }.distinctBy { curioKeyOf(it.item) }
-                    if (picks.isNotEmpty()) built += CurioHomeRow("Curio - ${mood.homeRowTitle()}", picks)
+                    if (picks.isNotEmpty()) built += CurioHomeRow("Kable Killers - ${mood.homeRowTitle()}", picks)
                 }
             } else {
                 val key = curioRowHomeKey(section, CurioMood.ForYou)
                 if (key !in keys) continue
                 val filter = if (section == CurioHomeType.Documentary) CurioFilter.Documentary else CurioFilter.Anime
                 val picks = filterShelf(filter).rowsFor(null).flatMap { it.picks }.distinctBy { curioKeyOf(it.item) }
-                if (picks.isNotEmpty()) built += CurioHomeRow("Curio - ${section.homeRowTitle()}", picks)
+                if (picks.isNotEmpty()) built += CurioHomeRow("Kable Killers - ${section.homeRowTitle()}", picks)
             }
         }
         rows = built

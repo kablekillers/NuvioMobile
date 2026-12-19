@@ -116,7 +116,7 @@ import nuvio.composeapp.generated.resources.curio_hero_trailer
 import nuvio.composeapp.generated.resources.curio_like
 import nuvio.composeapp.generated.resources.curio_like_remove
 import nuvio.composeapp.generated.resources.curio_liked
-import nuvio.composeapp.generated.resources.curio_logo
+import nuvio.composeapp.generated.resources.app_logo_wordmark
 import nuvio.composeapp.generated.resources.curio_love
 import nuvio.composeapp.generated.resources.curio_love_remove
 import nuvio.composeapp.generated.resources.curio_loved
@@ -551,7 +551,7 @@ private fun CurioHeader(onBack: () -> Unit, onStats: () -> Unit) {
             )
         }
         Image(
-            painter = painterResource(Res.drawable.curio_logo),
+            painter = painterResource(Res.drawable.app_logo_wordmark),
             contentDescription = stringResource(Res.string.curio_title),
             modifier = Modifier.align(Alignment.Center).height(52.dp),
             contentScale = ContentScale.Fit,

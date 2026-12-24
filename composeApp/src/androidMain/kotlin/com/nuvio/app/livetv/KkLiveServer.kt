@@ -22,10 +22,6 @@ import java.io.File
 object KkLiveServer {
     private var server: Server? = null
     private var playlistDir: File? = null
-    private var appContext: Context? = null
-    const val FREE_SPORTS_PATH = "/kk/free_sports.m3u"
-    val FREE_SPORTS_URL = "${KkLiveChannels.BASE}/free_sports.m3u"
-    const val FREE_SPORTS_NAME = "Kable Killers Free Sports"
     private val buildScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private val building = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<String?>>()
     private val builtAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -63,7 +59,6 @@ object KkLiveServer {
         }
         if (server != null) return
         val app = context.applicationContext
-        appContext = app
         playlistDir = File(app.filesDir, "livetv/kk_playlists")
         val file = File(app.filesDir, "livetv/kk_channels.json")
         KkLiveChannels.save = { text -> file.parentFile?.mkdirs(); file.writeText(text) }
@@ -95,17 +90,6 @@ object KkLiveServer {
      */
     private suspend fun setUpPlaylists(app: Context) {
         val flags = app.getSharedPreferences("kk_livetv", Context.MODE_PRIVATE)
-        // Once per phone: the free US sports channels (its own playlist; theirs to remove).
-        if (!flags.getBoolean("free_sports_v1", false)) {
-            kotlinx.coroutines.delay(3_000)
-            runCatching {
-                val live = LiveTv.get(app)
-                if (live.prefs.currentPlaylists().none { it.url == FREE_SPORTS_URL }) {
-                    live.repository.addPlaylist(FREE_SPORTS_NAME, FREE_SPORTS_URL)
-                }
-                flags.edit().putBoolean("free_sports_v1", true).apply()
-            }
-        }
         if (flags.getBoolean("cable_lineup_v1", false)) {
             // The lineup now matches the TV app (and the guide uses exact ids): reload it once.
             if (!flags.getBoolean("cable_lineup_v2", false)) {
@@ -154,12 +138,6 @@ object KkLiveServer {
                         runCatching { com.nuvio.app.features.livetv.KkCableLineup.playlist() }.getOrNull()
                     }
                     if (body == null) newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, MIME_PLAINTEXT, "Try again shortly")
-                    else newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)
-                }
-                path == FREE_SPORTS_PATH -> {
-                    // Free, ad-supported US sports channels (FAST services), shipped with the app.
-                    val body = runCatching { appContext?.assets?.open("kk_free_sports.m3u")?.bufferedReader()?.use { it.readText() } }.getOrNull()
-                    if (body == null) newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found")
                     else newFixedLengthResponse(Response.Status.OK, "audio/x-mpegurl", body)
                 }
                 path == "/kk/playlist.m3u" -> {

@@ -499,9 +499,9 @@ fun LiveTvSettingsContent() {
     if (showAddPlaylist) {
         AddPlaylistDialog(
             onDismiss = { showAddPlaylist = false },
-            onM3u = { name, url, here -> sources.addM3u(name, url, here); showAddPlaylist = false; showPlaylists = false },
-            onXtream = { name, server, user, pass, here -> sources.addXtream(name, server, user, pass, here); showAddPlaylist = false; showPlaylists = false },
-            onStalker = { name, portal, mac, here -> sources.addStalker(name, portal, mac, here); showAddPlaylist = false; showPlaylists = false },
+            onM3u = { name, url -> sources.addM3u(name, url); showAddPlaylist = false; showPlaylists = false },
+            onXtream = { name, server, user, pass -> sources.addXtream(name, server, user, pass); showAddPlaylist = false; showPlaylists = false },
+            onStalker = { name, portal, mac -> sources.addStalker(name, portal, mac); showAddPlaylist = false; showPlaylists = false },
         )
     }
     if (showAddEpg) {

@@ -335,16 +335,16 @@ class LiveTvViewModel(context: Context) : ViewModel() {
         live.onDemand.refreshNow()
     }
 
-    fun addM3u(name: String, url: String, deviceOnly: Boolean = false) {
-        viewModelScope.launch { repository.addPlaylist(name, url, deviceOnly = deviceOnly) }
+    fun addM3u(name: String, url: String) {
+        viewModelScope.launch { repository.addPlaylist(name, url) }
     }
 
-    fun addXtream(name: String, server: String, username: String, password: String, deviceOnly: Boolean = true) {
-        viewModelScope.launch { repository.addXtream(name, server, username, password, deviceOnly = deviceOnly) }
+    fun addXtream(name: String, server: String, username: String, password: String) {
+        viewModelScope.launch { repository.addXtream(name, server, username, password) }
     }
 
-    fun addStalker(name: String, portal: String, mac: String, deviceOnly: Boolean = true) {
-        viewModelScope.launch { repository.addStalker(name, portal, mac, deviceOnly = deviceOnly) }
+    fun addStalker(name: String, portal: String, mac: String) {
+        viewModelScope.launch { repository.addStalker(name, portal, mac) }
     }
 
     fun addEpg(name: String, url: String) {

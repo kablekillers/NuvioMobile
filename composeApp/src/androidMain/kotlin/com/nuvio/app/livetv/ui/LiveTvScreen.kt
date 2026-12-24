@@ -807,9 +807,9 @@ fun LiveTvScreen(modifier: Modifier, onPlay: (LiveTvPlayRequest) -> Unit) {
     if (showAdd) {
         AddPlaylistDialog(
             onDismiss = { showAdd = false },
-            onM3u = { name, url -> vm.addM3u(name, url); showAdd = false; showPlaylists = false },
-            onXtream = { name, server, user, pass -> vm.addXtream(name, server, user, pass); showAdd = false; showPlaylists = false },
-            onStalker = { name, portal, mac -> vm.addStalker(name, portal, mac); showAdd = false; showPlaylists = false },
+            onM3u = { name, url, here -> vm.addM3u(name, url, here); showAdd = false; showPlaylists = false },
+            onXtream = { name, server, user, pass, here -> vm.addXtream(name, server, user, pass, here); showAdd = false; showPlaylists = false },
+            onStalker = { name, portal, mac, here -> vm.addStalker(name, portal, mac, here); showAdd = false; showPlaylists = false },
         )
     }
 }

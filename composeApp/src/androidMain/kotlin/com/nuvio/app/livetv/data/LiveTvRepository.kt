@@ -167,9 +167,9 @@ class LiveTvRepository(
 
     // ---------------------------------------------------------------- sources CRUD
 
-    suspend fun addPlaylist(name: String, url: String, userAgent: String = ""): String {
+    suspend fun addPlaylist(name: String, url: String, userAgent: String = "", deviceOnly: Boolean = false): String {
         val id = UUID.randomUUID().toString()
-        prefs.updatePlaylists { it + PlaylistSource(id = id, name = name.ifBlank { "Playlist" }, url = url.trim(), userAgent = userAgent.trim()) }
+        prefs.updatePlaylists { it + PlaylistSource(id = id, name = name.ifBlank { "Playlist" }, url = url.trim(), userAgent = userAgent.trim(), deviceOnly = deviceOnly) }
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = setOf(id)) }
         return id
     }
@@ -180,7 +180,8 @@ class LiveTvRepository(
         username: String,
         password: String,
         importVod: Boolean = true,
-        importLive: Boolean = true
+        importLive: Boolean = true,
+        deviceOnly: Boolean = false
     ): String {
         val id = UUID.randomUUID().toString()
         // Accept a pasted full link: keep just the server, and take the login from it if needed.
@@ -193,7 +194,8 @@ class LiveTvRepository(
                 xtreamServer = PlaylistSource.cleanXtreamServer(server),
                 xtreamUsername = user, xtreamPassword = pass,
                 importVod = importVod,
-                importLive = importLive
+                importLive = importLive,
+                deviceOnly = deviceOnly
             )
         }
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = setOf(id)) }
@@ -201,7 +203,7 @@ class LiveTvRepository(
     }
 
     /** A Stalker (Ministra) portal: its address and the MAC address it knows this device by. */
-    suspend fun addStalker(name: String, portal: String, mac: String): String {
+    suspend fun addStalker(name: String, portal: String, mac: String, deviceOnly: Boolean = false): String {
         val id = UUID.randomUUID().toString()
         prefs.updatePlaylists {
             it + PlaylistSource(
@@ -209,6 +211,7 @@ class LiveTvRepository(
                 stalkerPortal = PlaylistSource.tidyLink(portal),
                 stalkerMac = StalkerClient.normalizeMac(mac),
                 importVod = false,
+                deviceOnly = deviceOnly,
             )
         }
         scope.launch { refreshInternal(forcePlaylists = false, forceEpg = false, forceIds = setOf(id)) }

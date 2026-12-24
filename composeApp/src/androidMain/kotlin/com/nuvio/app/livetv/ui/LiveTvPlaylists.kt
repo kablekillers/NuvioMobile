@@ -80,6 +80,7 @@ fun PlaylistsDialog(
                                         listOfNotNull(
                                             if (p.isStalker) stringResource(Res.string.live_tv_ui_stalker_portal) else if (p.isXtream) "Xtream" else "M3U",
                                             "${p.channelCount} channels".takeIf { p.channelCount > 0 },
+                                            "this phone only".takeIf { p.deviceOnly },
                                             accounts[p.id]?.expiryLabel()?.let { "expires $it" },
                                             p.lastError,
                                         ).joinToString("  ·  "),
@@ -184,9 +185,9 @@ fun AddEpgDialog(onDismiss: () -> Unit, onAdd: (name: String, url: String) -> Un
 @Composable
 fun AddPlaylistDialog(
     onDismiss: () -> Unit,
-    onM3u: (name: String, url: String) -> Unit,
-    onXtream: (name: String, server: String, username: String, password: String) -> Unit,
-    onStalker: (name: String, portal: String, mac: String) -> Unit = { _, _, _ -> },
+    onM3u: (name: String, url: String, deviceOnly: Boolean) -> Unit,
+    onXtream: (name: String, server: String, username: String, password: String, deviceOnly: Boolean) -> Unit,
+    onStalker: (name: String, portal: String, mac: String, deviceOnly: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     // 0: M3U link, 1: Xtream login, 2: Stalker portal, 3: a channel list from an add-on
     var mode by remember { mutableStateOf(0) }
@@ -208,6 +209,9 @@ fun AddPlaylistDialog(
     var mac by remember { mutableStateOf("") }
     var m3uHttps by remember { mutableStateOf(false) }
     var xtreamHttps by remember { mutableStateOf(false) }
+    // A login is personal: Xtream / Stalker logins (and links with a login in them) start as this phone only.
+    var hereChoice by remember { mutableStateOf<Boolean?>(null) }
+    val deviceOnly = hereChoice ?: (mode == 1 || mode == 2 || (mode == 0 && PlaylistSource.hasLogin(url)))
     val ready = when (mode) {
         1 -> server.isNotBlank()
         2 -> portal.isNotBlank() && com.nuvio.app.livetv.data.StalkerClient.isValidMac(mac)
@@ -240,7 +244,7 @@ fun AddPlaylistDialog(
                             lists.filter { wanted.isEmpty() || wanted in it.name.lowercase() || wanted in it.addonName.lowercase() }.forEach { list ->
                                 Column(
                                     Modifier.fillMaxWidth()
-                                        .clickable { onM3u(name.ifBlank { list.playlistName }, com.nuvio.app.features.livetv.KkLiveChannels.addonPlaylistUrl(list)) }
+                                        .clickable { onM3u(name.ifBlank { list.playlistName }, com.nuvio.app.features.livetv.KkLiveChannels.addonPlaylistUrl(list), hereChoice ?: false) }
                                         .padding(vertical = 8.dp),
                                 ) {
                                     Text(list.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -311,6 +315,7 @@ fun AddPlaylistDialog(
                         visualTransformation = PasswordVisualTransformation(),
                     )
                 }
+                if (mode != 3) DeviceOnlySwitch(checked = deviceOnly, onCheckedChange = { hereChoice = it })
             }
         },
         confirmButton = {
@@ -323,15 +328,36 @@ fun AddPlaylistDialog(
                             PlaylistSource.completePlaylistAddress(server, xtreamHttps),
                             user,
                             pass,
+                            deviceOnly,
                         )
-                        2 -> onStalker(name, portal, mac)
-                        else -> onM3u(name, PlaylistSource.completePlaylistAddress(url, m3uHttps))
+                        2 -> onStalker(name, portal, mac, deviceOnly)
+                        else -> onM3u(name, PlaylistSource.completePlaylistAddress(url, m3uHttps), deviceOnly)
                     }
                 },
             ) { Text(stringResource(Res.string.youtube_settings_add)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
+}
+
+/** "Only on this phone": the playlist (and its login) isn't shared through the account or Google Drive. */
+@Composable
+internal fun DeviceOnlySwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Only on this phone", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (checked) "Not shared with anyone else on the account, or your other devices."
+                else "Shared with every device on the account (everyone signed in with it).",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFB0B0B0),
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }
 
 /** Outlines that show up on the dark dialog background. */
@@ -397,6 +423,7 @@ private fun PlaylistEditDialog(
     var logos by remember { mutableStateOf(playlist.logoSource) }
     var portal by remember { mutableStateOf(playlist.stalkerPortal) }
     var mac by remember { mutableStateOf(playlist.stalkerMac) }
+    var here by remember { mutableStateOf(playlist.deviceOnly) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(playlist.name, maxLines = 1) },
@@ -483,6 +510,7 @@ private fun PlaylistEditDialog(
                         }
                     }
                 }
+                DeviceOnlySwitch(checked = here, onCheckedChange = { here = it })
                 if (account != null && (account.expiresAtMs > 0 || account.status.isNotBlank() || account.maxConnections > 0)) {
                     HorizontalDivider()
                     Text(stringResource(Res.string.compose_settings_page_account), style = MaterialTheme.typography.titleSmall)
@@ -515,6 +543,7 @@ private fun PlaylistEditDialog(
                             importLive = live, importVod = vod, useEmbeddedEpg = embedded, streamFormat = format, logoSource = logos,
                             stalkerPortal = if (playlist.isStalker) portal.trim().ifBlank { playlist.stalkerPortal } else playlist.stalkerPortal,
                             stalkerMac = if (playlist.isStalker) mac.trim().ifBlank { playlist.stalkerMac } else playlist.stalkerMac,
+                            deviceOnly = here,
                         )
                     )
                 },

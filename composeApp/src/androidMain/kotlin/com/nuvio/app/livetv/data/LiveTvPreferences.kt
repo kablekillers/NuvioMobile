@@ -543,7 +543,9 @@ class LiveTvPreferences(
         store.edit { p ->
             val before = decodePlaylists(p[Keys.playlists])
             val after = transform(before)
-            removed = before.map { it.id }.toSet() - after.map { it.id }.toSet()
+            removed = before.map { it.id }.toSet() - after.map { it.id }.toSet() +
+                // Switched to "only on this phone": take it out of the shared copy too.
+                after.filter { a -> a.deviceOnly && before.any { b -> b.id == a.id && !b.deviceOnly } }.map { it.id }
             p[Keys.playlists] = encodePlaylists(after)
         }
         noteRemovedSources(removed)
@@ -1341,7 +1343,8 @@ class LiveTvPreferences(
                         // Download status and what this TV learned about the server (its time zone,
                         // whether HLS catch-up works) stay per TV: they differ between boxes, and
                         // syncing them made each TV look changed to the other, so both reloaded.
-                        Keys.playlists.name -> encodePlaylists(decodePlaylists(value).map {
+                        // Device-only playlists (a personal IPTV login) never leave this device.
+                        Keys.playlists.name -> encodePlaylists(decodePlaylists(value).filterNot { it.deviceOnly }.map {
                             it.copy(lastUpdatedMs = 0, lastError = null, channelCount = 0, serverTimezone = "", catchupNoHlsSince = 0L)
                         })
                         Keys.epgs.name -> encodeEpgs(decodeEpgs(value).map {
@@ -1377,6 +1380,7 @@ class LiveTvPreferences(
         val changed = HashSet<String>()
         store.edit { p ->
             val localPlaylists = decodePlaylists(p[Keys.playlists]).associateBy { it.id }
+            val keepHere = localPlaylists.values.filter { it.deviceOnly }
             val localEpgs = decodeEpgs(p[Keys.epgs]).associateBy { it.id }
             // Remove synced keys the other TV doesn't have, then write everything it does.
             p.asMap().keys.filter {
@@ -1427,6 +1431,11 @@ class LiveTvPreferences(
                     }
                 }
             }
+            // This device's own playlists stay, whatever the synced copy holds.
+            if (keepHere.isNotEmpty()) {
+                val now = decodePlaylists(p[Keys.playlists])
+                p[Keys.playlists] = encodePlaylists(now.filterNot { r -> keepHere.any { it.id == r.id } } + keepHere)
+            }
         }
         // Liked Songs and Music playlists: their own store, no Live TV reload for them.
         runCatching { MusicLibrarySync.import(appContext, data) }
@@ -1462,7 +1471,8 @@ class LiveTvPreferences(
                     catchupNoHlsSince = o.optLong("catchupNoHlsSince", 0L),
                     logoSource = o.optString("logoSource").ifBlank { "playlist" },
                     stalkerPortal = o.optString("stalkerPortal"),
-                    stalkerMac = o.optString("stalkerMac")
+                    stalkerMac = o.optString("stalkerMac"),
+                    deviceOnly = o.optBoolean("deviceOnly", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -1487,6 +1497,7 @@ class LiveTvPreferences(
                     .put("catchupNoHlsSince", s.catchupNoHlsSince)
                     .put("logoSource", s.logoSource)
                     .put("stalkerPortal", s.stalkerPortal).put("stalkerMac", s.stalkerMac)
+                    .put("deviceOnly", s.deviceOnly)
             )
         }
         return arr.toString()

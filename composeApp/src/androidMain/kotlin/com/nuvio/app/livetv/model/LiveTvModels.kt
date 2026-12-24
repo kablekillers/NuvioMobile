@@ -39,7 +39,12 @@ data class PlaylistSource(
     val logoSource: String = "playlist",
     /** Stalker (Ministra) portal: its address and the MAC address it knows this device by. */
     val stalkerPortal: String = "",
-    val stalkerMac: String = ""
+    val stalkerMac: String = "",
+    /**
+     * Kept on this device only: never put in the synced Live TV setup (Google Drive or the
+     * account copy), so a personal IPTV login isn't passed to everyone on the account.
+     */
+    val deviceOnly: Boolean = false
 ) {
     val isXtream: Boolean get() = xtreamServer.isNotBlank()
 
@@ -67,6 +72,9 @@ data class PlaylistSource(
     private fun enc(s: String) = java.net.URLEncoder.encode(s.trim(), "UTF-8")
 
     companion object {
+        /** Logins (Xtream, Stalker, a link with a username or password in it) start as this device only. */
+        fun hasLogin(link: String): Boolean = Regex("""[?&](username|password|user|pass|token)=""", RegexOption.IGNORE_CASE).containsMatchIn(link)
+
         /**
          * A typed or pasted link made safe: dashes that only look like "-" (the longer dashes a
          * phone keyboard or a chat app swaps in, the non-breaking hyphen) become a real hyphen,

@@ -381,6 +381,13 @@ internal fun SportsHubScreen(
         if (!searchActive) return@LaunchedEffect
         searchChannels = SportsLiveTv.peekChannels(activeAddons) ?: SportsLiveTv.usChannels(activeAddons)
     }
+    // Live TV page channels are searched too.
+    var searchLiveTv by remember { mutableStateOf<List<SportsTvChannel>?>(null) }
+    LaunchedEffect(searchActive) {
+        if (!searchActive) return@LaunchedEffect
+        searchLiveTv = runCatching { SportsHubSearch.liveTvChannels(com.nuvio.app.features.livetv.KkLiveChannels.channels()) }
+            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it; emptyList() }
+    }
     LaunchedEffect(searchActive, activeAddons) {
         if (!searchActive) return@LaunchedEffect
         searchEvents = SportsLiveTv.peekEvents(activeAddons) ?: SportsLiveTv.liveEvents(activeAddons)
@@ -465,7 +472,8 @@ internal fun SportsHubScreen(
                     SportsSearchResults(
                         query = searchQuery.trim(),
                         games = SportsHubSearch.games(searchQuery.trim(), searchBoards.flatMap { it.events } + combinedBoards.flatMap { it.events } + events),
-                        channels = searchChannels?.let { SportsHubSearch.channels(searchQuery.trim(), it) },
+                        channels = if (searchChannels == null && searchLiveTv == null) null
+                            else SportsHubSearch.channels(searchQuery.trim(), searchChannels.orEmpty() + searchLiveTv.orEmpty()),
                         liveEvents = searchEvents?.let { SportsHubSearch.events(searchQuery.trim(), it) },
                         addonResults = searchAddonResults,
                         onOpenGame = { selectedEvent = it },

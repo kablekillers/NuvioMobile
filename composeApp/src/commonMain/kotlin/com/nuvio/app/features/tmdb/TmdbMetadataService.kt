@@ -82,12 +82,34 @@ object TmdbMetadataService {
             }
         }
 
+    /**
+     * Finds a cast member's TMDB id from their name, for cast lists from add-ons (which carry no
+     * TMDB id). When the add-on gave a TMDB photo, the person with that photo wins; otherwise
+     * the most popular match.
+     */
+    suspend fun findPersonId(name: String, photo: String? = null): Int? = withContext(Dispatchers.Default) {
+        val cleanName = name.trim().takeIf { it.isNotEmpty() } ?: return@withContext null
+        personIdByName[cleanName.lowercase()]?.let { return@withContext it }
+        val result = fetch<TmdbPersonSearchResponse>(
+            endpoint = "search/person",
+            query = mapOf("query" to cleanName, "include_adult" to "false"),
+        )?.results.orEmpty()
+        val photoPath = photo?.substringAfterLast('/')?.takeIf { it.contains('.') }
+        val picked = result.firstOrNull { photoPath != null && it.profilePath?.endsWith(photoPath) == true }
+            ?: result.firstOrNull { it.name.equals(cleanName, ignoreCase = true) }
+            ?: result.firstOrNull()
+        picked?.id?.also { personIdByName[cleanName.lowercase()] = it }
+    }
+
+    private val personIdByName = mutableMapOf<String, Int>()
+
     suspend fun fetchPersonDetail(
         personId: Int,
         preferCrewCredits: Boolean? = null,
     ): PersonDetail? = withContext(Dispatchers.Default) {
+        // A cast member's page is opened on purpose, so it works even with TMDB enrichment off
+        // (the built-in key is used when no key of your own is set).
         val settings = TmdbSettingsRepository.snapshot()
-        if (!settings.enabled) return@withContext null
         val language = normalizeTmdbLanguage(settings.language)
         val cacheKey = "$personId:${preferCrewCredits?.toString() ?: "auto"}:$language"
         personCache[cacheKey]?.let { return@withContext it }
@@ -2248,4 +2270,16 @@ internal data class TmdbDiscoverResult(
     @SerialName("first_air_date") val firstAirDate: String? = null,
     @SerialName("vote_average") val voteAverage: Double? = null,
     @SerialName("vote_count") val voteCount: Int? = null,
+)
+
+@Serializable
+private data class TmdbPersonSearchResponse(
+    val results: List<TmdbPersonSearchResult> = emptyList(),
+)
+
+@Serializable
+private data class TmdbPersonSearchResult(
+    val id: Int,
+    val name: String? = null,
+    @kotlinx.serialization.SerialName("profile_path") val profilePath: String? = null,
 )

@@ -78,6 +78,7 @@ internal fun DetailsDestination(
     val directorRole = stringResource(Res.string.person_role_director)
     val writerRole = stringResource(Res.string.person_role_writer)
     val creatorRole = stringResource(Res.string.person_role_creator)
+    val castScope = rememberCoroutineScope()
     MetaDetailsScreen(
         type = route.type,
         id = route.id,
@@ -86,7 +87,9 @@ internal fun DetailsDestination(
         onPlayManually = onPlayManually,
         onOpenMeta = onOpenMeta,
         onCastClick = { person, avatarTransitionKey ->
-            val tmdbId = person.tmdbId
+            castScope.launch {
+            val tmdbId = person.tmdbId?.takeIf { it > 0 }
+                ?: com.nuvio.app.features.tmdb.TmdbMetadataService.findPersonId(person.name, person.photo)
             if (tmdbId != null && tmdbId > 0) {
                 navController.navigate(
                     PersonDetailRoute(
@@ -104,6 +107,7 @@ internal fun DetailsDestination(
                         } ?: false,
                     ),
                 )
+            }
             }
         },
         onCompanyClick = { company, entityKind ->

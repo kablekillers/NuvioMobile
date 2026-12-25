@@ -48,6 +48,10 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 internal object WhatsNewNotes {
     val byVersion: Map<String, List<String>> = mapOf(
+        "0.9.22" to listOf(
+            "Tapping a cast member now opens their page with every movie and show they've been in.",
+            "Kable Killers picks and other movie lookups find results again.",
+        ),
         "0.9.21" to listOf(
             "Tap anyone in a movie or show's Cast row to see their photo, bio and every movie and show they've been in.",
         ),

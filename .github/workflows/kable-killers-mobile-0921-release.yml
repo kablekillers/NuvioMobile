@@ -73,6 +73,7 @@ jobs:
           STORE_PASSWORD: ${{ secrets.KABLE_KILLERS_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KABLE_KILLERS_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KABLE_KILLERS_KEY_PASSWORD }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
           set -euo pipefail
           for variable in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
@@ -90,7 +91,10 @@ jobs:
             printf 'NUVIO_RELEASE_STORE_PASSWORD=%s\n' "$STORE_PASSWORD"
             printf 'NUVIO_RELEASE_KEY_ALIAS=%s\n' "$KEY_ALIAS"
             printf 'NUVIO_RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
+            # Cast pages, picks and trailers look titles up on TMDB.
+            if [ -n "$TMDB_API_KEY" ]; then printf 'TMDB_API_KEY=%s\n' "$TMDB_API_KEY"; fi
           } > local.properties
+          if [ -z "$TMDB_API_KEY" ]; then echo "::warning::No TMDB_API_KEY secret in this repo."; fi
 
       - name: Build signed release APKs
         run: |

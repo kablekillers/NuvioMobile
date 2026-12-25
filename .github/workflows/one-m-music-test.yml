@@ -32,6 +32,15 @@ jobs:
           printf 'sdk.dir=%s\n' "${ANDROID_HOME}" > local.properties
           printf 'NUVIO_SUPABASE_URL=https://api.nuvio.tv\n' >> local.properties
           printf 'NUVIO_SUPABASE_ANON_KEY=sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN\n' >> local.properties
+          # Cast pages, picks and trailers look titles up on TMDB: the repo secret TMDB_API_KEY.
+          if [ -n "$TMDB_API_KEY" ]; then
+            printf 'TMDB_API_KEY=%s\n' "$TMDB_API_KEY" >> local.properties
+            echo "TMDB key added."
+          else
+            echo "::warning::No TMDB_API_KEY secret: cast pages won't open unless a TMDB key is set in the app."
+          fi
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       - name: Sports channel tests
         run: ./gradlew :composeApp:testAndroidHostTest --tests 'com.nuvio.app.features.sports.SportsLiveTvTest' --tests 'com.nuvio.app.features.sports.SportsGameAlertsTest' --tests 'com.nuvio.app.features.sports.SportsMatchupTest' --tests 'com.nuvio.app.features.streams.LiveQualityTest' --tests 'com.nuvio.app.features.streams.ForeignFeedTest' --tests 'com.nuvio.app.features.streams.EmptySlotTest' --tests 'com.nuvio.app.features.streams.ProgramSlotTest' --tests 'com.nuvio.app.features.sports.SportsAddonCatalogsTest.plavioUsesOnlyTheSportsListsAndLiveNow' --tests 'com.nuvio.app.features.streams.StreamSourceMergerTest' --tests 'com.nuvio.app.features.player.MergeAllSourcesSettingTest' --tests 'com.nuvio.app.features.streams.BestLinkPickerTest' --tests 'com.nuvio.app.features.streams.StreamAutoPlaySelectorTest' --tests 'com.nuvio.app.features.search.SearchRowSettingsTest' --tests 'com.nuvio.app.features.tvremote.TvProtoTest' --tests 'com.nuvio.app.music.engine.data.lyrics.WordLyricsSourcesTest' --tests 'com.nuvio.app.music.engine.data.lyrics.LyricTimingTest' --tests 'com.nuvio.app.features.curio.CurioLogicTest' --no-daemon
       - name: Build integrated full debug APK
